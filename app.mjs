@@ -1,8 +1,8 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=5'
-import { ANIMALS, CHARACTERS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reading, reasons, season, structure } from './content.mjs?v=5'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=5'
+import { deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=6'
+import { ANIMALS, CHARACTERS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reading, reasons, season, structure } from './content.mjs?v=6'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=6'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -411,7 +411,7 @@ const menu = (keys) => `<ul class="menu">${keys.map((key) => `<li><a href="#${ke
 
 function home() {
   const keys = Object.keys(PAGES)
-  $('view').innerHTML = `<h1 tabindex="-1">카메라로 보는 재미 관상</h1><p>사진을 올리지 않아도 돼요. 카메라만 켜면 바로 볼 수 있어요.</p>
+  $('view').innerHTML = `<h1 tabindex="-1">낯낱이</h1><p>카메라로 보는 관상, 손금, 궁합. 사진을 올리지 않아도 바로 볼 수 있어요.</p>
     <h2>얼굴 한 번 재고 모두 보기</h2>${menu(keys.filter((k) => PAGES[k].face))}<h2>다른 것도 해보기</h2>${menu(keys.filter((k) => !PAGES[k].face))}`
 }
 
@@ -465,7 +465,7 @@ function drawCard(page) {
     const y = write(done[page].text, write(done[page].title, 640, 64) + 16, 40, '#4a423b', 400)
     if (done[page].reason) write(done[page].reason, y + 24, 36, '#b4470f', 400)
   }
-  write('재미로 보는 테스트예요', 1190, 32, '#6b6058', 400)
+  write('낯낱이 · 재미로 보는 테스트예요', 1190, 32, '#6b6058', 400)
   write(location.host + location.pathname, 1240, 32, '#6b6058', 400)
   return canvas
 }
@@ -475,7 +475,7 @@ async function share(page) {
   const file = new File([blob], 'result.png', { type: 'image/png' })
   const url = location.origin + location.pathname
   try {
-    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `${PAGES[page].name} 결과를 확인해보세요 ${url}` })
+    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `낯낱이 ${PAGES[page].name} 결과를 확인해보세요 ${url}` })
   } catch (error) {
     if (error.name === 'AbortError') return
   }
