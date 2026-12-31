@@ -60,6 +60,14 @@ export function isNeutral(blendshapes) {
     && both('eyeBlink') < 0.5 && both('browDown') < 0.6 && both('browOuterUp') < 0.75 && both('eyeWide') < 0.15
 }
 
+// 눈꺼풀 간격 / 눈 길이. 무표정 사진 35장은 0.25~0.45, 세게 가늘게 뜬 3D 얼굴은 대부분 0.22 아래다.
+// shortcut: 살짝 가늘게 뜬 눈은 원래 작은 눈과 값이 겹쳐 막지 못한다, 막으려면 사람마다 평소 눈을 먼저 재야 한다
+export function isSquinting(landmarks, width, height) {
+  const p = points(landmarks, width, height)
+  const open = (top, bottom, outer, inner) => Math.hypot(...sub(p(top), p(bottom)).slice(0, 2)) / Math.hypot(...sub(p(outer), p(inner)).slice(0, 2))
+  return (open(159, 145, 33, 133) + open(386, 374, 263, 362)) / 2 < 0.22
+}
+
 // 길이와 턱은 얼굴 너비(귀 쪽)로 나누면 거리와 고개 각도에 크게 흔들려서 양쪽 눈꼬리 사이로 나눈다.
 export function measure(landmarks, width, height) {
   const p = points(landmarks, width, height)

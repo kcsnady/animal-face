@@ -48,7 +48,7 @@
 <script type="module">
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { ANIMALS, FEATURES, deviation, headPitch, isFrontal, isNeutral, measure, median, rank } from './animal.mjs'
+import { ANIMALS, FEATURES, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median, rank } from './animal.mjs?v=2' // 내보내는 함수가 바뀌면 숫자를 올린다(휴대폰에 남은 옛 파일 방지)
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -84,6 +84,7 @@ function problem({ faceLandmarks: faces, faceBlendshapes }) {
   const pitch = headPitch(faces[0], video.videoWidth, video.videoHeight)
   if (pitch > 12) return '고개를 조금만 들어주세요.'
   if (pitch < 0) return '고개를 조금만 숙여주세요.'
+  if (isSquinting(faces[0], video.videoWidth, video.videoHeight)) return '눈을 평소처럼 편하게 떠주세요.'
   if (!isNeutral(faceBlendshapes[0].categories)) return '무표정으로 있어주세요. 입을 다물고 얼굴에 힘을 빼면 돼요.'
 }
 
