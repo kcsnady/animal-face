@@ -1,0 +1,471 @@
+// shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
+import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
+import { deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=4'
+import { ANIMALS, CHARACTERS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reading, season, structure } from './content.mjs?v=4'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=4'
+
+const $ = (id) => document.getElementById(id)
+const video = $('video')
+const say = (message) => { if ($('status').textContent !== message) $('status').textContent = message }
+
+const PAGES = {
+  reading: { emoji: '🔮', name: '관상', hint: '종합, 재물, 연애, 직업', face: true },
+  animal: { emoji: '🐻', name: '동물 닮은꼴', hint: '나는 무슨 동물상?', face: true },
+  character: { emoji: '🎬', name: '캐릭터 닮은꼴', hint: '이야기 속 어떤 인물?', face: true },
+  joseon: { emoji: '👑', name: '조선시대 신분', hint: '조선에 태어났다면?', face: true },
+  structure: { emoji: '📐', name: '얼굴 구조', hint: '얼굴형, 비율, 대칭', face: true },
+  style: { emoji: '💇', name: '이미지 컨설팅', hint: '원하는 인상 만들기', face: true },
+  palm: { emoji: '✋', name: '손금', hint: '생명선, 두뇌선, 감정선' },
+  color: { emoji: '🎨', name: '퍼스널 컬러', hint: '어울리는 색 찾기' },
+  couple: { emoji: '💞', name: '궁합', hint: '둘이 함께 카메라 앞에' },
+  pet: { emoji: '🐾', name: '반려동물 관상', hint: '강아지와 고양이' },
+  report: { emoji: '📋', name: '종합 리포트', hint: '결과를 한 번에 모아 보기' },
+}
+
+// 결과는 이 변수에만 있다. 새로고침하거나 창을 닫으면 사라진다.
+let me = null // { z, raw }
+const done = {} // 페이지 이름 → { emoji, title, text }
+
+// ───────── 모델 ─────────
+const MODELS = 'https://storage.googleapis.com/mediapipe-models'
+const loaded = {}
+const load = (name, create) => (loaded[name] ??= FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm')
+  .then(create).catch((error) => { delete loaded[name]; throw error }))
+const loadFace = () => load('face', (files) => FaceLandmarker.createFromOptions(files, {
+  baseOptions: { modelAssetPath: `${MODELS}/face_landmarker/face_landmarker/float16/1/face_landmarker.task` }, runningMode: 'VIDEO', outputFaceBlendshapes: true, numFaces: 3, // 필요한 수보다 많이 잡힌 상황을 알아채기 위해서
+}))
+const loadHand = () => load('hand', (files) => HandLandmarker.createFromOptions(files, {
+  baseOptions: { modelAssetPath: `${MODELS}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task` }, runningMode: 'VIDEO', numHands: 1,
+}))
+const loadPet = () => load('pet', (files) => ObjectDetector.createFromOptions(files, {
+  baseOptions: { modelAssetPath: `${MODELS}/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite` }, runningMode: 'VIDEO', scoreThreshold: 0.45, categoryAllowlist: ['dog', 'cat'],
+}))
+
+// ───────── 카메라 ─────────
+const CAMERA_ERRORS = {
+  NotAllowedError: '카메라 권한이 꺼져 있어요. 권한을 허용하거나, 카카오톡·인스타그램 안이라면 Chrome이나 Safari에서 열어주세요.',
+  NotFoundError: '카메라를 찾지 못했어요. 카메라가 있는 기기에서 열어주세요.',
+  NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 시도해주세요.',
+}
+let visit = 0 // 화면을 옮길 때마다 커진다. 값이 달라지면 진행 중이던 촬영을 멈춘다.
+const LEFT = Symbol('left')
+let live = null // 켜져 있는 카메라
+function stopCamera() {
+  live?.getTracks().forEach((track) => track.stop())
+  live = null
+  video.srcObject = null
+  $('camera').hidden = true
+}
+
+// 카메라를 켜고 run을 실행한다. 화면을 옮겨 그만두면 LEFT, 실패하면 undefined를 준다. 끝나거나 실패하거나 화면을 옮기면 반드시 끈다.
+async function withCamera({ pose, back = false, loadModel = () => {}, late, run }) {
+  const mine = visit
+  const stay = () => { if (mine !== visit) throw LEFT }
+  $('controls').replaceChildren()
+  $('progress').value = 0
+  $('progress').hidden = false
+  try {
+    say('카메라 권한을 허용해주세요. 화면이 계속 안 나오면 Chrome이나 Safari에서 열어주세요.')
+    if (!navigator.mediaDevices) throw new DOMException('', 'NotAllowedError')
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: back ? 'environment' : 'user', width: { ideal: 640 }, height: { ideal: 480 } } })
+    if (mine !== visit) { stream.getTracks().forEach((track) => track.stop()); throw LEFT }
+    live = stream
+    video.srcObject = stream
+    video.classList.toggle('mirror', stream.getVideoTracks()[0].getSettings().facingMode !== 'environment')
+    $('pose').textContent = pose
+    $('camera').hidden = false
+    await video.play()
+    stay()
+    say('분석을 준비하고 있어요…')
+    const model = await loadModel()
+    stay()
+    const result = await run(model, stay)
+    stay()
+    say('')
+    return result
+  } catch (error) {
+    if (error === LEFT || mine !== visit) return LEFT
+    if (error.name !== 'TimeoutError') console.error(error)
+    say(error.name === 'TimeoutError' ? late : CAMERA_ERRORS[error.name] ?? '분석을 시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.')
+  } finally {
+    if (mine === visit) stopCamera() // 화면을 옮겼다면 show가 이미 껐다
+  }
+}
+
+// step이 { issue }를 주면 안내만 하고, 문제없는 시간이 3초 쌓이면 끝난다. { reset: true }면 처음부터 다시 잰다.
+async function hold(step, stay, good) {
+  let elapsed = 0
+  const started = performance.now()
+  let last = started
+  while (elapsed < 3000) {
+    await new Promise(requestAnimationFrame)
+    stay()
+    if (!video.srcObject.active) throw new Error('camera stopped')
+    const now = performance.now()
+    if (now - started > 30000) throw new DOMException('', 'TimeoutError')
+    const { issue, reset } = step(now)
+    if (reset) elapsed = 0
+    if (!issue) elapsed += Math.min(now - last, 200) // 탭을 벗어났던 시간은 거의 치지 않는다
+    $('progress').value = elapsed
+    last = now
+    say(issue ?? good)
+  }
+}
+
+function faceProblem(landmarks, blendshapes, smallest) {
+  const [w, h] = [video.videoWidth, video.videoHeight]
+  const size = Math.abs(landmarks[454].x - landmarks[234].x) * w / Math.max(w, h)
+  if (size < smallest) return '조금 더 가까이 와주세요.'
+  if (size > 0.32) return '조금만 뒤로 가주세요.' // 가까울수록 얼굴 가운데가 커 보여 비율이 달라진다
+  if (!isFrontal(landmarks, w, h)) return '얼굴을 돌리거나 기울이지 말고 정면을 봐주세요.'
+  const pitch = headPitch(landmarks, w, h)
+  if (pitch > 12) return '고개를 조금만 들어주세요.'
+  if (pitch < 0) return '고개를 조금만 숙여주세요.'
+  if (isSquinting(landmarks, w, h)) return '눈을 평소처럼 편하게 떠주세요.'
+  if (!isNeutral(blendshapes.categories)) return '무표정으로 있어주세요. 입을 다물고 얼굴에 힘을 빼면 돼요.'
+}
+
+// people명의 얼굴을 3초 동안 재고 화면 왼쪽 사람부터 { z, raw }를 돌려준다.
+const scanFaces = (people) => withCamera({
+  pose: people === 1 ? '😐 무표정으로 정면을 봐주세요' : '😐😐 둘이 나란히, 무표정으로 정면을 봐주세요',
+  loadModel: loadFace,
+  late: '얼굴을 제대로 보지 못해 카메라를 껐어요. 밝은 곳에서 무표정으로 정면을 보고 다시 시도해주세요.',
+  run: async (model, stay) => {
+    let samples = []
+    await hold((now) => {
+      const { faceLandmarks: faces, faceBlendshapes } = model.detectForVideo(video, now)
+      if (faces.length !== people) { // 사람이 바뀌면 값이 섞이므로 처음부터 다시 잰다
+        samples = []
+        return { reset: true, issue: faces.length > people ? (people === 1 ? '한 명만 화면에 나와주세요.' : '두 명만 화면에 나와주세요.') : (people === 1 ? '얼굴이 보이지 않아요. 화면 가운데로 와주세요.' : '두 사람 얼굴이 모두 보여야 해요.') }
+      }
+      const order = faces.map((_, i) => i).sort((a, b) => faces[a][1].x - faces[b][1].x)
+      for (const i of order) {
+        const issue = faceProblem(faces[i], faceBlendshapes[i], people === 1 ? 0.19 : 0.13)
+        if (issue) return { issue }
+      }
+      samples.push(order.map((i) => measure(faces[i], video.videoWidth, video.videoHeight)))
+      return {}
+    }, stay, '좋아요! 그대로 무표정으로 있어주세요.')
+    return Array.from({ length: people }, (_, i) => { const raw = median(samples.map((s) => s[i])); return { raw, z: deviation(raw) } })
+  },
+})
+
+const scanPalm = () => withCamera({
+  pose: '✋ 손바닥을 펴서 화면 가득 보여주세요', back: true, loadModel: loadHand,
+  late: '손금을 또렷하게 보지 못했어요. 밝은 곳에서 손바닥을 카메라와 나란히 펴고 다시 시도해주세요.',
+  run: async (model, stay) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE })
+    const paper = canvas.getContext('2d', { willReadFrequently: true })
+    let sum
+    let frames
+    const clear = () => { sum = new Float32Array(SIZE * SIZE); frames = 0 }
+    clear()
+    await hold((now) => {
+      const [w, h] = [video.videoWidth, video.videoHeight]
+      const { landmarks: [hand], handedness } = model.detectForVideo(video, now)
+      if (!hand) { clear(); return { reset: true, issue: '손이 보이지 않아요. 손바닥을 보여주세요.' } }
+      if (!isPalm(hand, handedness[0][0].categoryName)) { clear(); return { reset: true, issue: '손등이 보여요. 손바닥 쪽으로 돌려주세요.' } }
+      if (!isOpen(hand, w, h)) return { issue: '손가락을 쭉 펴고 손바닥을 카메라와 나란히 해주세요.' }
+      if (Math.hypot((hand[5].x - hand[17].x) * w, (hand[5].y - hand[17].y) * h) < 90) return { issue: '손을 조금 더 가까이 대주세요.' }
+      paper.setTransform(...flatten(hand, w, h))
+      paper.drawImage(video, 0, 0, w, h)
+      const { data } = paper.getImageData(0, 0, SIZE, SIZE)
+      for (let i = 0; i < sum.length; i++) sum[i] += 0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2]
+      frames++
+      return {}
+    }, stay, '좋아요! 손을 그대로 멈춰주세요.')
+    const lines = findLines(sum.map((v) => v / frames))
+    if (!lines) throw new DOMException('', 'TimeoutError')
+    return lines
+  },
+})
+
+const scanPet = () => withCamera({
+  pose: '🐾 강아지나 고양이를 화면에 담아주세요', back: true, loadModel: loadPet,
+  late: '강아지나 고양이를 찾지 못했어요. 밝은 곳에서 온몸이 보이게 다시 비춰주세요.',
+  run: async (model, stay) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 })
+    const paper = canvas.getContext('2d', { willReadFrequently: true })
+    let samples = []
+    let before
+    let seen = 0
+    await hold((now) => {
+      const [pet] = model.detectForVideo(video, now).detections.sort((a, b) => b.categories[0].score - a.categories[0].score)
+      if (!pet) {
+        before = null
+        const reset = now - seen > 1000 // 잠깐 놓친 게 아니면 다른 동물일 수 있으니 처음부터 다시 잰다
+        if (reset) samples = []
+        return { reset, issue: '강아지나 고양이를 찾고 있어요…' }
+      }
+      seen = now
+      const { originX: x, originY: y, width: w, height: h } = pet.boundingBox
+      const kind = pet.categories[0].categoryName
+      paper.drawImage(video, x + w * 0.25, y + h * 0.25, w * 0.5, h * 0.5, 0, 0, 32, 32) // 배경이 덜 섞이게 가운데만
+      const { data } = paper.getImageData(0, 0, 32, 32)
+      let [light, square, warmth] = [0, 0, 0]
+      for (let i = 0; i < data.length; i += 4) {
+        const l = (0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]) / 255
+        light += l / 1024
+        square += l * l / 1024
+        warmth += (data[i] - data[i + 2]) / 255 / 1024
+      }
+      const center = [x + w / 2, y + h / 2]
+      const motion = before ? Math.hypot(center[0] - before.center[0], center[1] - before.center[1]) / Math.max(w, h) / ((now - before.now) / 1000) : 0
+      before = { center, now }
+      samples.push({ kind, values: [light, Math.sqrt(Math.max(0, square - light * light)), warmth, motion] })
+      return {}
+    }, stay, '찾았어요! 조금만 더 비춰주세요.')
+    const dogs = samples.filter((s) => s.kind === 'dog').length
+    const kind = dogs * 2 >= samples.length ? 'dog' : 'cat'
+    const [light, contrast, warmth, motion] = median(samples.filter((s) => s.kind === kind).map((s) => s.values))
+    return petReading({ kind, light, contrast, warmth, motion })
+  },
+})
+
+// 얼굴은 그대로 두고 화면 둘레 색만 바꿔 가며 직접 고르게 한다.
+const scanColor = () => withCamera({
+  pose: '', run: async (_, stay) => {
+    $('progress').hidden = true
+    $('frame').classList.add('draped')
+    const picks = []
+    const mine = visit
+    try {
+      for (const [i, round] of COLOR_ROUNDS.entries()) {
+        let side = 'a'
+        const pick = await new Promise((resolve, reject) => {
+          const show = (next) => { side = next; $('frame').style.backgroundColor = round[side][1]; $('pose').textContent = `${i + 1}/${COLOR_ROUNDS.length} · ${round[side][0]}` }
+          const swap = button('다른 색 보기', () => show(side === 'a' ? 'b' : 'a'), true)
+          const choose = button('이 색이 더 어울려요', () => resolve(side))
+          $('controls').replaceChildren(swap, choose)
+          say('두 색을 번갈아 보면서 얼굴이 더 환해 보이는 색을 고르세요.')
+          show('a')
+          leave = () => reject(LEFT)
+        })
+        stay()
+        picks.push(pick)
+      }
+    } finally {
+      leave = () => {}
+      $('frame').classList.remove('draped')
+      $('frame').style.backgroundColor = ''
+      if (mine === visit) $('controls').replaceChildren()
+    }
+    return season(picks)
+  },
+})
+let leave = () => {}
+
+// ───────── 화면 ─────────
+// 화면에 넣는 글은 모두 우리가 쓴 문구와 숫자라서 innerHTML을 쓴다. 이용자 입력은 받지 않는다.
+function button(label, onclick, plain) {
+  return Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick, className: plain ? 'plain' : '' })
+}
+const link = (page, label) => Object.assign(document.createElement('a'), { href: `#${page}`, textContent: label, className: 'button plain' })
+const chips = (words) => `<ul class="chips">${words.map((w) => `<li>${w}</li>`).join('')}</ul>`
+const hero = ({ emoji, title, text }) => `<div class="card hero"><div class="emoji" aria-hidden="true">${emoji}</div><h2>${title}</h2><p>${text}</p></div>`
+const card = (title, body, points) => `<section class="card">${points ? `<span class="points">${points}점</span>` : ''}<h3>${title}</h3>${body}</section>`
+
+function render(page, html) {
+  const { emoji, name } = PAGES[page]
+  $('view').innerHTML = `<p><a href="#">← 처음으로</a></p><h1 tabindex="-1">${emoji} ${name}</h1>${html}`
+  $('view').querySelector('h1').focus({ preventScroll: true })
+  scrollTo(0, 0)
+}
+
+// 결과를 보여주고 리포트에 남긴다.
+function finish(page, summary, html, again) {
+  done[page] = summary
+  render(page, html)
+  $('controls').replaceChildren(button('결과 카드 공유', () => share(page)), again, link('', '다른 것도 보기'))
+}
+
+const FACE_PAGES = {
+  reading: () => {
+    const parts = reading(me.z)
+    const best = parts.reduce((a, b) => (b.points > a.points ? b : a))
+    return [{ emoji: best.emoji, title: `${best.name}이 돋보이는 얼굴`, text: best.text },
+      (s) => hero(s) + parts.map((p) => card(`${p.emoji} ${p.name}`, `<p>${p.text}</p>${chips(p.traits)}<p class="soft">${p.why}</p>`, p.points)).join('')]
+  },
+  animal: () => {
+    const [first, second] = match(me.z, ANIMALS)
+    return [{ emoji: first.emoji, title: first.name, text: first.text }, (s) => hero(s) + card('두 번째로 닮은 동물', `<p>${second.emoji} ${second.name} 느낌도 있어요.</p>`)]
+  },
+  character: () => {
+    const [first, second] = match(me.z, CHARACTERS)
+    return [{ emoji: first.emoji, title: first.name, text: first.text }, (s) => hero(s) + card('숨은 모습', `<p>${second.emoji} ${second.name}의 분위기도 있어요.</p>`)]
+  },
+  joseon: () => {
+    const [first, second] = match(me.z, JOSEON)
+    return [{ emoji: first.emoji, title: `${first.rank} · ${first.name}`, text: first.text },
+      (s) => hero(s) + card('알고 보면', `<p>${first.fact}</p>`) + card('다른 가능성', `<p>${second.emoji} ${second.rank} · ${second.name}도 어울려요.</p>`)
+        + '<p class="soft">실제 조선의 신분은 태어날 때 정해졌고 얼굴과는 관계가 없어요.</p>']
+  },
+  structure: () => {
+    const s = structure(me.z, me.raw)
+    return [{ emoji: s.shape.emoji, title: s.shape.name, text: s.shape.text },
+      (sum) => hero(sum) + card('얼굴 비율', `<p>이마 쪽 ${s.thirds[0]} : 가운데 ${s.thirds[1]} : 입과 턱 쪽 ${s.thirds[2]}</p><p class="soft">머리카락 경계는 카메라로 알기 어려워서 이마 쪽은 실제보다 짧게 나와요.</p>`)
+        + card('좌우 대칭', `<p>${s.symmetry}</p>`) + card('눈에 띄는 특징', chips(s.traits))]
+  },
+}
+
+function facePage(page) {
+  if (!me) return start(page, '무표정으로 3초만 정면을 보면 돼요. 한 번만 재면 얼굴 콘텐츠를 모두 볼 수 있어요.', async () => {
+    const result = await scanFaces(1)
+    if (result === LEFT) return
+    if (result) { [me] = result; show() } else retry()
+  })
+  const again = button('얼굴 다시 재기', () => { me = null; for (const [key, p] of Object.entries(PAGES)) if (p.face) delete done[key]; show() }, true)
+  if (page === 'style') return stylePage(again)
+  const [summary, html] = FACE_PAGES[page]()
+  finish(page, summary, html(summary), again)
+}
+
+function stylePage(again) {
+  render('style', '<p>어떤 인상으로 보이고 싶어요?</p><ul class="menu" id="wants"></ul>')
+  $('controls').replaceChildren(link('', '다른 것도 보기'))
+  $('wants').append(...IMPRESSIONS.map((i) => {
+    const li = document.createElement('li')
+    li.append(button(`${i.emoji} ${i.name}`, () => {
+      const c = consult(me.z, i.id)
+      const summary = { emoji: c.want.emoji, title: c.want.name, text: `지금 얼굴과 ${c.percent}% 어울려요. 추천 스타일: ${c.want.brow}, ${c.want.hair}` }
+      finish('style', summary, hero({ ...summary, text: `지금 얼굴과 ${c.percent}% 어울려요.` })
+        + card('지금 내 인상', `<p>${c.now.emoji} ${c.now.name}에 가장 가까워요.</p>${c.fits.length ? `<p>이미 잘 맞는 특징</p>${chips(c.fits)}` : '<p>지금과 다른 분위기라서 스타일로 변화를 주기 좋아요.</p>'}`)
+        + card('눈썹', `<p>${c.want.brow}</p>`) + card('헤어스타일', `<p>${c.want.hair}</p><p>${c.shape.name} 얼굴에는: ${c.shape.hair}</p>`)
+        + card('안경', `<p>${c.want.glasses}</p><p>${c.shape.name} 얼굴에는: ${c.shape.glasses}</p>`) + card('옷 색', `<p>${c.want.color}</p>`)
+        + '<p class="soft">스타일 제안일 뿐이고 의료나 시술 조언이 아니에요.</p>', button('다른 인상 고르기', show, true))
+    }, true))
+    return li
+  }))
+  $('controls').append(again)
+}
+
+const OTHER_PAGES = {
+  palm: ['손바닥을 펴서 3초만 보여주세요. 밝은 곳일수록 선이 잘 보여요.', scanPalm, (lines) => {
+    const parts = palmReading(lines)
+    const longest = parts.reduce((a, b) => (b.clear > a.clear ? b : a))
+    const path = (key) => lines[key].path.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+    const drawing = `<svg class="palm" viewBox="10 20 140 140" role="img" aria-label="찾은 손금 세 줄"><path d="M36 40Q38 28 50 30L120 38Q136 42 138 60L128 140Q124 156 100 157H72Q56 156 50 138L30 92Q24 72 36 40Z" fill="#f9d9bd"/>${[['life', '#2e7d32'], ['head', '#1f4fa3'], ['heart', '#c2185b']].map(([k, c]) => `<polyline points="${path(k)}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`
+    return [{ emoji: '✋', title: `${longest.name}이 또렷한 손`, text: longest.text },
+      (s) => hero(s) + card('찾은 손금', `${drawing}<p class="soft">초록 생명선, 파랑 두뇌선, 분홍 감정선이에요. 조명에 따라 조금 다르게 보일 수 있어요.</p>`)
+        + parts.map((p) => card(p.name, `<p>${p.size}이에요. ${p.text}</p><p class="soft">${p.why}</p>`)).join('')]
+  }],
+  color: ['화면 둘레의 색을 번갈아 보면서 얼굴이 더 환해 보이는 쪽을 고르세요. 화장기 없이 밝은 창가에서 하면 좋아요.', scanColor, (c) => [
+    { emoji: c.emoji, title: c.name, text: c.text },
+    (s) => hero(s) + card('어울리는 색', `<div class="colors">${c.colors.map((x) => `<i style="background:${x}"></i>`).join('')}</div>`) + '<p class="soft">직접 고른 색으로 정한 결과예요. 화면과 조명에 따라 달라질 수 있어요.</p>',
+  ]],
+  couple: ['두 사람이 나란히 앉아 무표정으로 3초만 정면을 보세요. 연인, 친구, 가족 누구나 좋아요.', () => scanFaces(2), ([a, b]) => {
+    const c = couple(a.z, b.z)
+    const [left, right] = [a, b].map((p) => match(p.z, ANIMALS)[0])
+    return [{ emoji: '💞', title: `${c.points}점 · ${c.name}`, text: `${left.emoji} ${left.name}과 ${right.emoji} ${right.name}의 만남이에요.` },
+      (s) => hero(s) + c.parts.map((p) => card(`${p.emoji} ${p.name}`, `<p>${p.text}</p>`, p.points)).join('')]
+  }],
+  pet: ['강아지나 고양이를 밝은 곳에서 3초만 비춰주세요.', scanPet, (p) => [
+    { emoji: p.emoji, title: p.name, text: p.text },
+    (s) => hero(s) + card('이렇게 봤어요', `<p>${p.coat}과 움직임을 보고 골랐어요.</p>`),
+  ]],
+}
+
+function start(page, guide, onclick) {
+  render(page, `<p>${guide}</p>`)
+  const run = () => { $('view').querySelector('h1').scrollIntoView(); onclick() }
+  $('controls').replaceChildren(button('카메라 켜고 시작', run))
+}
+const retry = () => $('controls').replaceChildren(button('다시 하기', show), link('', '처음으로'))
+
+function otherPage(page) {
+  const [guide, scan, view] = OTHER_PAGES[page]
+  start(page, guide, async () => {
+    const result = await scan()
+    if (result === LEFT) return
+    if (!result) return retry()
+    const [summary, html] = view(result)
+    finish(page, summary, html(summary), button('다시 하기', show, true))
+  })
+}
+
+function reportPage() {
+  if (me) for (const page of Object.keys(FACE_PAGES)) done[page] ??= FACE_PAGES[page]()[0]
+  const keys = Object.keys(PAGES).filter((key) => key !== 'report')
+  const seen = keys.filter((key) => done[key])
+  const rest = keys.filter((key) => !done[key])
+  render('report', (seen.length ? seen.map((key) => card(`${done[key].emoji} ${PAGES[key].name}`, `<p><strong>${done[key].title}</strong></p><p>${done[key].text}</p>`)).join('') : '<p>아직 본 결과가 없어요. 아래에서 하나 골라보세요.</p>')
+    + (rest.length ? `<h2>아직 안 해본 것</h2>${menu(rest)}` : ''))
+  $('controls').replaceChildren(...(seen.length ? [button('리포트 카드 공유', () => share('report'))] : []))
+}
+
+const menu = (keys) => `<ul class="menu">${keys.map((key) => `<li><a href="#${key}"><span aria-hidden="true">${PAGES[key].emoji}</span><strong>${PAGES[key].name}</strong><small>${PAGES[key].hint}</small></a></li>`).join('')}</ul>`
+
+function home() {
+  const keys = Object.keys(PAGES)
+  $('view').innerHTML = `<h1 tabindex="-1">카메라로 보는 재미 관상</h1><p>사진을 올리지 않아도 돼요. 카메라만 켜면 바로 볼 수 있어요.</p>
+    <h2>얼굴 한 번 재고 모두 보기</h2>${menu(keys.filter((k) => PAGES[k].face))}<h2>다른 것도 해보기</h2>${menu(keys.filter((k) => !PAGES[k].face))}`
+}
+
+function show() {
+  visit++
+  leave()
+  stopCamera()
+  $('controls').replaceChildren()
+  say('')
+  const page = location.hash.slice(1)
+  if (!Object.hasOwn(PAGES, page)) home()
+  else if (page === 'report') reportPage()
+  else if (PAGES[page].face) facePage(page)
+  else otherPage(page)
+}
+addEventListener('hashchange', show)
+document.addEventListener('visibilitychange', () => { if (document.hidden && live) show() }) // 다른 앱으로 가면 카메라를 끈다
+show()
+
+// ───────── 공유 카드 ─────────
+// 얼굴 사진 없이 이모지와 글만 그린다.
+function drawCard(page) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 1350 })
+  const c = canvas.getContext('2d')
+  const write = (text, y, size, color = '#2b2622', weight = 700) => {
+    c.font = `${weight} ${size}px system-ui, sans-serif`
+    c.fillStyle = color
+    let line = ''
+    for (const word of text.split(' ')) {
+      if (line && c.measureText(`${line} ${word}`).width > 860) { c.fillText(line, 540, y); y += size * 1.45; line = word } else line = line ? `${line} ${word}` : word
+    }
+    c.fillText(line, 540, y)
+    return y + size * 1.45
+  }
+  c.fillStyle = '#fff8ec'
+  c.fillRect(0, 0, 1080, 1350)
+  c.fillStyle = '#fff'
+  c.beginPath()
+  if (c.roundRect) c.roundRect(60, 60, 960, 1230, 60)
+  else c.rect(60, 60, 960, 1230)
+  c.fill()
+  c.textAlign = 'center'
+  write(PAGES[page].name, 170, 44, '#b4470f')
+  if (page === 'report') {
+    let y = 270
+    for (const key of Object.keys(PAGES).filter((k) => done[k])) y = write(`${done[key].emoji} ${done[key].title}`, y, 40) + 22
+  } else {
+    c.font = '300px system-ui, sans-serif'
+    c.fillStyle = '#2b2622'
+    c.fillText(done[page].emoji, 540, 540)
+    write(done[page].text, write(done[page].title, 700, 72) + 30, 42, '#4a423b', 400)
+  }
+  write('재미로 보는 테스트예요', 1190, 32, '#6b6058', 400)
+  write(location.host + location.pathname, 1240, 32, '#6b6058', 400)
+  return canvas
+}
+
+async function share(page) {
+  const blob = await new Promise((resolve) => drawCard(page).toBlob(resolve, 'image/png'))
+  const file = new File([blob], 'result.png', { type: 'image/png' })
+  const url = location.origin + location.pathname
+  try {
+    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `${PAGES[page].name} 결과를 확인해보세요 ${url}` })
+  } catch (error) {
+    if (error.name === 'AbortError') return
+  }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'result.png' })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  say('결과 카드를 이미지로 내려받아요.')
+}

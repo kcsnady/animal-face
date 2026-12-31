@@ -3,159 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>나는 무슨 동물상일까?</title>
+<meta name="description" content="카메라로 보는 관상, 동물상, 손금, 궁합. 사진은 저장하거나 전송하지 않아요.">
+<title>카메라로 보는 재미 관상</title>
 <style>
-  body { margin: 0 auto; max-width: 28rem; padding: 1.5rem 1rem; box-sizing: border-box; font: 1rem/1.6 system-ui, sans-serif; color: #2b2622; background: #fff8ec; text-align: center; word-break: keep-all; }
-  h1 { font-size: 1.6rem; margin: 0 0 1rem; }
-  video { width: 100%; transform: scaleX(-1); border-radius: 1.25rem; background: #eadfca; }
-  progress { width: 100%; accent-color: #b4470f; }
-  button { font: inherit; font-weight: 700; padding: .8rem 2rem; border: 0; border-radius: 999px; color: #fff; background: #b4470f; cursor: pointer; }
-  small, details { color: #6b6058; font-size: .875rem; }
-  #pose { margin: 0 0 .75rem; font-size: 1.25rem; font-weight: 700; }
-  #emoji { font-size: 6rem; line-height: 1.2; }
-  h2 { font-size: 1.8rem; margin: 0; }
-  table { margin: .5rem auto; text-align: left; border-spacing: 1rem 0; }
+  :root { --ink: #2b2622; --soft: #6b6058; --paper: #fff8ec; --card: #fff; --line: #eadfca; --main: #b4470f; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0 auto; max-width: 30rem; min-height: 100dvh; padding: 1.25rem 1rem 2rem; font: 1rem/1.6 system-ui, sans-serif; color: var(--ink); background: var(--paper); word-break: keep-all; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+  h1:focus { outline: none; }
+  a { color: inherit; }
+  p { margin: .5rem 0; }
+  .soft, footer { color: var(--soft); font-size: .875rem; }
+  .menu { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; padding: 0; margin: 0; list-style: none; }
+  .menu a { display: block; height: 100%; padding: .875rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); text-decoration: none; }
+  .menu a:hover { border-color: var(--main); }
+  .menu span { display: block; font-size: 1.75rem; line-height: 1.3; }
+  .menu small { display: block; color: var(--soft); line-height: 1.4; }
+  .card { padding: 1rem; margin: .75rem 0; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); }
+  .card h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
+  .hero { text-align: center; }
+  .hero .emoji { font-size: 5.5rem; line-height: 1.2; }
+  .hero h2 { margin: 0; font-size: 1.75rem; }
+  .points { float: right; font-weight: 700; color: var(--main); }
+  .chips { display: flex; flex-wrap: wrap; gap: .375rem; padding: 0; margin: .5rem 0; list-style: none; }
+  .chips li { padding: .125rem .625rem; border-radius: 999px; background: #f6ead4; font-size: .875rem; }
+  .colors { display: flex; gap: .5rem; justify-content: center; }
+  .colors i { width: 3rem; height: 3rem; border-radius: 50%; border: 1px solid var(--line); }
+  button, .button { display: inline-block; min-height: 2.75rem; padding: .625rem 1.25rem; border: 1px solid var(--main); border-radius: 999px; font: inherit; font-weight: 700; color: #fff; background: var(--main); cursor: pointer; text-decoration: none; }
+  button.plain, .button.plain { color: var(--main); background: transparent; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin: 1rem 0; }
+  #camera { text-align: center; }
+  #pose { font-size: 1.2rem; font-weight: 700; }
+  #frame { border-radius: 1.25rem; }
+  #frame.draped { padding: 2.75rem; transition: background-color .15s; }
+  video { display: block; width: 100%; border-radius: 1.25rem; background: var(--line); }
+  video.mirror { transform: scaleX(-1); }
+  progress { width: 100%; accent-color: var(--main); }
+  #status { text-align: center; min-height: 1.6em; }
+  .palm { display: block; margin: 0 auto; width: 14rem; }
+  footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 </style>
 </head>
 <body>
-<h1>나는 무슨 동물상일까?</h1>
-
 <main>
+  <div id="view"></div>
   <div id="camera" hidden>
-    <p id="pose">😐 무표정으로 정면을 봐주세요</p>
-    <video id="video" autoplay playsinline muted aria-label="내 카메라 화면"></video>
+    <p id="pose"></p>
+    <div id="frame"><video id="video" autoplay playsinline muted aria-label="내 카메라 화면"></video></div>
     <progress id="progress" max="3000" value="0" aria-label="분석 진행률"></progress>
   </div>
-
-  <section id="result" hidden>
-    <div id="emoji" aria-hidden="true"></div>
-    <h2 id="name"></h2>
-    <p id="text"></p>
-    <p id="second"></p>
-    <details>
-      <summary>측정값 보기 (시제품 점검용)</summary>
-      <table id="values"></table>
-      0이면 평균, ±1을 넘으면 뚜렷한 특징이에요.
-    </details>
-  </section>
-
-  <p id="status" role="status">무표정으로 3초만 정면을 보면 닮은 동물을 찾아드려요.</p>
-  <button id="start">카메라 켜고 시작</button>
+  <p id="status" role="status"></p>
+  <div id="controls" class="actions"></div>
 </main>
-
-<p><small>카메라 영상은 이 기기 안에서만 분석하고, 저장하거나 전송하지 않아요.<br>재미로 보는 테스트예요.</small></p>
-
-<script type="module">
-// shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
-import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { ANIMALS, FEATURES, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median, rank } from './animal.mjs?v=3' // 내보내는 함수가 바뀌면 숫자를 올린다(휴대폰에 남은 옛 파일 방지)
-
-const $ = (id) => document.getElementById(id)
-const video = $('video')
-const say = (message) => { if ($('status').textContent !== message) $('status').textContent = message }
-
-const CAMERA_ERRORS = {
-  NotAllowedError: '카메라 권한이 꺼져 있어요. 권한을 허용하거나, 카카오톡·인스타그램 안이라면 Chrome이나 Safari에서 열어주세요.',
-  NotFoundError: '카메라를 찾지 못했어요. 카메라가 있는 기기에서 열어주세요.',
-  NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 시도해주세요.',
-  TimeoutError: '얼굴을 제대로 보지 못해 카메라를 껐어요. 밝은 곳에서 무표정으로 정면을 보고 다시 시도해주세요.',
-}
-
-let landmarker
-async function loadModel() {
-  landmarker ??= await FaceLandmarker.createFromOptions(
-    await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm'),
-    {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' },
-      runningMode: 'VIDEO',
-      outputFaceBlendshapes: true,
-      numFaces: 2, // 두 명이 잡힌 상황을 알아채기 위해서
-    },
-  )
-}
-
-function problem({ faceLandmarks: faces, faceBlendshapes }) {
-  if (faces.length === 0) return '얼굴이 보이지 않아요. 화면 가운데로 와주세요.'
-  if (faces.length > 1) return '한 명만 화면에 나와주세요.'
-  const size = Math.abs(faces[0][454].x - faces[0][234].x) * video.videoWidth / Math.max(video.videoWidth, video.videoHeight)
-  if (size < 0.19) return '조금 더 가까이 와주세요.'
-  if (size > 0.32) return '조금만 뒤로 가주세요.' // 가까울수록 얼굴 가운데가 커 보여 비율이 달라진다
-  if (!isFrontal(faces[0], video.videoWidth, video.videoHeight)) return '얼굴을 돌리거나 기울이지 말고 정면을 봐주세요.'
-  const pitch = headPitch(faces[0], video.videoWidth, video.videoHeight)
-  if (pitch > 12) return '고개를 조금만 들어주세요.'
-  if (pitch < 0) return '고개를 조금만 숙여주세요.'
-  if (isSquinting(faces[0], video.videoWidth, video.videoHeight)) return '눈을 평소처럼 편하게 떠주세요.'
-  if (!isNeutral(faceBlendshapes[0].categories)) return '무표정으로 있어주세요. 입을 다물고 얼굴에 힘을 빼면 돼요.'
-}
-
-async function collect() {
-  let samples = []
-  let elapsed = 0
-  const started = performance.now()
-  let last = started
-  while (elapsed < 3000) {
-    await new Promise(requestAnimationFrame)
-    if (!video.srcObject.active) throw new Error('camera stopped')
-    const now = performance.now()
-    if (now - started > 30000) throw new DOMException('', 'TimeoutError')
-    const result = landmarker.detectForVideo(video, now)
-    const issue = problem(result)
-    if (result.faceLandmarks.length !== 1) { // 사람이 바뀌면 두 얼굴의 값이 섞이므로 처음부터 다시 잰다
-      samples = []
-      $('progress').value = elapsed = 0
-    }
-    if (!issue) {
-      samples.push(measure(result.faceLandmarks[0], video.videoWidth, video.videoHeight))
-      elapsed += Math.min(now - last, 200) // 탭을 벗어났던 시간은 분석 시간으로 치지 않는다
-      $('progress').value = elapsed
-    }
-    last = now
-    say(issue ?? '좋아요! 그대로 무표정으로 있어주세요.')
-  }
-  return median(samples)
-}
-
-function show(features) {
-  const [first, second] = rank(features).map(({ key }) => ANIMALS[key])
-  $('emoji').textContent = first.emoji
-  $('name').textContent = first.name
-  $('text').textContent = first.text
-  $('second').textContent = `${second.name} 느낌도 있어요 ${second.emoji}`
-  $('values').replaceChildren(...deviation(features).map((z, i) => {
-    const row = document.createElement('tr')
-    row.append(...[FEATURES[i], z.toFixed(1)].map((text) => Object.assign(document.createElement('td'), { textContent: text })))
-    return row
-  }))
-  $('result').hidden = false
-}
-
-$('start').onclick = async () => {
-  $('start').hidden = true
-  $('result').hidden = true
-  $('progress').value = 0
-  let stream
-  try {
-    say('카메라 권한을 허용해주세요. 화면이 계속 안 나오면 Chrome이나 Safari에서 열어주세요.')
-    if (!navigator.mediaDevices) throw new DOMException('', 'NotAllowedError')
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } })
-    video.srcObject = stream
-    $('camera').hidden = false
-    await video.play()
-    say('분석을 준비하고 있어요…')
-    await loadModel()
-    show(await collect())
-    say(`${$('name').textContent}이에요!`)
-  } catch (error) {
-    console.error(error)
-    say(CAMERA_ERRORS[error.name] ?? '분석을 시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.')
-  } finally {
-    stream?.getTracks().forEach((track) => track.stop())
-    video.srcObject = null
-    $('camera').hidden = true
-    $('start').textContent = '다시 하기'
-    $('start').hidden = false
-  }
-}
-</script>
+<footer>카메라 영상은 이 기기 안에서만 분석하고, 저장하거나 전송하지 않아요. 관상, 손금, 궁합은 재미로 보는 콘텐츠예요.</footer>
+<!-- 파일을 고쳐 올릴 때는 여기와 각 모듈의 import에 있는 v 숫자를 함께 올린다(휴대폰에 남은 옛 파일 방지) -->
+<script type="module" src="./app.mjs?v=4"></script>
 </body>
 </html>
