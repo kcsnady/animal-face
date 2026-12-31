@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나는 무슨 동물상일까?</title>
+<style>
+  body { margin: 0 auto; max-width: 28rem; padding: 1.5rem 1rem; box-sizing: border-box; font: 1rem/1.6 system-ui, sans-serif; color: #2b2622; background: #fff8ec; text-align: center; word-break: keep-all; }
+  h1 { font-size: 1.6rem; margin: 0 0 1rem; }
+  video { width: 100%; transform: scaleX(-1); border-radius: 1.25rem; background: #eadfca; }
+  progress { width: 100%; accent-color: #b4470f; }
+  button { font: inherit; font-weight: 700; padding: .8rem 2rem; border: 0; border-radius: 999px; color: #fff; background: #b4470f; cursor: pointer; }
+  small, details { color: #6b6058; font-size: .875rem; }
+  #pose { margin: 0 0 .75rem; font-size: 1.25rem; font-weight: 700; }
+  #emoji { font-size: 6rem; line-height: 1.2; }
+  h2 { font-size: 1.8rem; margin: 0; }
+  table { margin: .5rem auto; text-align: left; border-spacing: 1rem 0; }
+</style>
+</head>
+<body>
+<h1>나는 무슨 동물상일까?</h1>
+
+<main>
+  <div id="camera" hidden>
+    <p id="pose">😐 무표정으로 정면을 봐주세요</p>
+    <video id="video" autoplay playsinline muted aria-label="내 카메라 화면"></video>
+    <progress id="progress" max="3000" value="0" aria-label="분석 진행률"></progress>
+  </div>
+
+  <section id="result" hidden>
+    <div id="emoji" aria-hidden="true"></div>
+    <h2 id="name"></h2>
+    <p id="text"></p>
+    <p id="second"></p>
+    <details>
+      <summary>측정값 보기 (시제품 점검용)</summary>
+      <table id="values"></table>
+      0이면 평균, ±1을 넘으면 뚜렷한 특징이에요.
+    </details>
+  </section>
+
+  <p id="status" role="status">무표정으로 3초만 정면을 보면 닮은 동물을 찾아드려요.</p>
+  <button id="start">카메라 켜고 시작</button>
+</main>
+
+<p><small>카메라 영상은 이 기기 안에서만 분석하고, 저장하거나 전송하지 않아요.<br>재미로 보는 테스트예요.</small></p>
+
+<script type="module">
+// shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
+import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
+import { ANIMALS, FEATURES, deviation, headPitch, isFrontal, isNeutral, measure, median, rank } from './animal.mjs'
+
+const $ = (id) => document.getElementById(id)
+const video = $('video')
+const say = (message) => { if ($('status').textContent !== message) $('status').textContent = message }
+
+const CAMERA_ERRORS = {
+  NotAllowedError: '카메라 권한이 꺼져 있어요. 권한을 허용하거나, 카카오톡·인스타그램 안이라면 Chrome이나 Safari에서 열어주세요.',
+  NotFoundError: '카메라를 찾지 못했어요. 카메라가 있는 기기에서 열어주세요.',
+  NotReadableError: '다른 앱이 카메라를 쓰고 있어요. 그 앱을 닫고 다시 시도해주세요.',
+  TimeoutError: '얼굴을 제대로 보지 못해 카메라를 껐어요. 밝은 곳에서 무표정으로 정면을 보고 다시 시도해주세요.',
+}
+
+let landmarker
+async function loadModel() {
+  landmarker ??= await FaceLandmarker.createFromOptions(
+    await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm'),
+    {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' },
+      runningMode: 'VIDEO',
+      outputFaceBlendshapes: true,
+      numFaces: 2, // 두 명이 잡힌 상황을 알아채기 위해서
+    },
+  )
+}
+
+function problem({ faceLandmarks: faces, faceBlendshapes }) {
+  if (faces.length === 0) return '얼굴이 보이지 않아요. 화면 가운데로 와주세요.'
+  if (faces.length > 1) return '한 명만 화면에 나와주세요.'
+  const size = Math.abs(faces[0][454].x - faces[0][234].x) * video.videoWidth / Math.max(video.videoWidth, video.videoHeight)
+  if (size < 0.19) return '조금 더 가까이 와주세요.'
+  if (size > 0.32) return '조금만 뒤로 가주세요.' // 가까울수록 얼굴 가운데가 커 보여 비율이 달라진다
+  if (!isFrontal(faces[0], video.videoWidth, video.videoHeight)) return '얼굴을 돌리거나 기울이지 말고 정면을 봐주세요.'
+  const pitch = headPitch(faces[0], video.videoWidth, video.videoHeight)
+  if (pitch > 12) return '고개를 조금만 들어주세요.'
+  if (pitch < 0) return '고개를 조금만 숙여주세요.'
+  if (!isNeutral(faceBlendshapes[0].categories)) return '무표정으로 있어주세요. 입을 다물고 얼굴에 힘을 빼면 돼요.'
+}
+
+async function collect() {
+  let samples = []
+  let elapsed = 0
+  const started = performance.now()
+  let last = started
+  while (elapsed < 3000) {
+    await new Promise(requestAnimationFrame)
+    if (!video.srcObject.active) throw new Error('camera stopped')
+    const now = performance.now()
+    if (now - started > 30000) throw new DOMException('', 'TimeoutError')
+    const result = landmarker.detectForVideo(video, now)
+    const issue = problem(result)
+    if (result.faceLandmarks.length !== 1) { // 사람이 바뀌면 두 얼굴의 값이 섞이므로 처음부터 다시 잰다
+      samples = []
+      $('progress').value = elapsed = 0
+    }
+    if (!issue) {
+      samples.push(measure(result.faceLandmarks[0], video.videoWidth, video.videoHeight))
+      elapsed += Math.min(now - last, 200) // 탭을 벗어났던 시간은 분석 시간으로 치지 않는다
+      $('progress').value = elapsed
+    }
+    last = now
+    say(issue ?? '좋아요! 그대로 무표정으로 있어주세요.')
+  }
+  return median(samples)
+}
+
+function show(features) {
+  const [first, second] = rank(features).map(({ key }) => ANIMALS[key])
+  $('emoji').textContent = first.emoji
+  $('name').textContent = first.name
+  $('text').textContent = first.text
+  $('second').textContent = `${second.name} 느낌도 있어요 ${second.emoji}`
+  $('values').replaceChildren(...deviation(features).map((z, i) => {
+    const row = document.createElement('tr')
+    row.append(...[FEATURES[i], z.toFixed(1)].map((text) => Object.assign(document.createElement('td'), { textContent: text })))
+    return row
+  }))
+  $('result').hidden = false
+}
+
+$('start').onclick = async () => {
+  $('start').hidden = true
+  $('result').hidden = true
+  $('progress').value = 0
+  let stream
+  try {
+    say('카메라 권한을 허용해주세요. 화면이 계속 안 나오면 Chrome이나 Safari에서 열어주세요.')
+    if (!navigator.mediaDevices) throw new DOMException('', 'NotAllowedError')
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } })
+    video.srcObject = stream
+    $('camera').hidden = false
+    await video.play()
+    say('분석을 준비하고 있어요…')
+    await loadModel()
+    show(await collect())
+    say(`${$('name').textContent}이에요!`)
+  } catch (error) {
+    console.error(error)
+    say(CAMERA_ERRORS[error.name] ?? '분석을 시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.')
+  } finally {
+    stream?.getTracks().forEach((track) => track.stop())
+    video.srcObject = null
+    $('camera').hidden = true
+    $('start').textContent = '다시 하기'
+    $('start').hidden = false
+  }
+}
+</script>
+</body>
+</html>
