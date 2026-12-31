@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="카메라로 보는 관상, 동물상, 손금, 궁합. 사진은 저장하거나 전송하지 않아요.">
+<!-- 얼굴 분석 도구(MediaPipe)가 구글로 보내는 사용 통계를 막는다. 새 외부 서버를 쓰게 되면 여기에 더한다 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com">
 <title>카메라로 보는 재미 관상</title>
 <style>
   :root { --ink: #2b2622; --soft: #6b6058; --paper: #fff8ec; --card: #fff; --line: #eadfca; --main: #b4470f; }
@@ -26,6 +28,9 @@
   .hero { text-align: center; }
   .hero .emoji { font-size: 5.5rem; line-height: 1.2; }
   .hero h2 { margin: 0; font-size: 1.75rem; }
+  .card h4 { margin: .75rem 0 .25rem; font-size: .9375rem; color: var(--main); }
+  .why { margin: 0; padding-left: 1.1rem; }
+  .why li { margin: .375rem 0; }
   .points { float: right; font-weight: 700; color: var(--main); }
   .chips { display: flex; flex-wrap: wrap; gap: .375rem; padding: 0; margin: .5rem 0; list-style: none; }
   .chips li { padding: .125rem .625rem; border-radius: 999px; background: #f6ead4; font-size: .875rem; }
@@ -57,8 +62,15 @@
   <p id="status" role="status"></p>
   <div id="controls" class="actions"></div>
 </main>
-<footer>카메라 영상은 이 기기 안에서만 분석하고, 저장하거나 전송하지 않아요. 관상, 손금, 궁합은 재미로 보는 콘텐츠예요.</footer>
+<footer>카메라 영상은 이 기기 안에서만 분석하고, 저장하거나 전송하지 않아요. 관상, 손금, 궁합은 재미로 보는 콘텐츠예요.
+  <details>
+    <summary>개인정보 안내</summary>
+    <p>카메라 영상과 얼굴, 손 측정값은 이 기기 안에서만 계산에 쓰고, 화면을 닫거나 새로고침하면 사라져요. 누구인지 알아보는 데 쓰지 않아요. 회원가입과 쿠키도 없어요.</p>
+    <p>사이트와 분석 도구 파일을 내려받을 때 접속 정보(IP 주소, 브라우저 종류 등)가 미국 회사인 GitHub(사이트)와 Google(분석 모델), 그리고 jsDelivr(분석 도구)의 서버에 전달돼요. 분석 도구가 구글로 보내는 사용 통계는 막아 두었어요.</p>
+    <p>다른 사람을 비출 때는 먼저 동의를 받아주세요. 궁금한 점은 <a href="https://github.com/kcsnady/animal-face/issues">문의 게시판</a>에 남겨주세요. 누구나 볼 수 있는 곳이라 개인정보는 적지 마세요.</p>
+  </details>
+</footer>
 <!-- 파일을 고쳐 올릴 때는 여기와 각 모듈의 import에 있는 v 숫자를 함께 올린다(휴대폰에 남은 옛 파일 방지) -->
-<script type="module" src="./app.mjs?v=4"></script>
+<script type="module" src="./app.mjs?v=5"></script>
 </body>
 </html>
