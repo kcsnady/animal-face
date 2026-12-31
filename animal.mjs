@@ -11,9 +11,9 @@ export const ANIMALS = {
 // 표정 영향을 재서 웃을 때 많이 변하는 값(눈 뜬 정도, 코 너비, 코 길이)은 뺐다.
 export const FEATURES = ['얼굴 길이', '턱 끝 너비', '눈 크기', '눈꼬리 올라감', '눈 사이 거리']
 
-// shortcut: 공개 인물 사진 중 웃지 않는 35장으로 구한 평균과 편차, 실제 이용자 측정값이 모이면 다시 맞춘다
-const MEAN = [1.495, 0.676, 0.207, 0.048, 0.257]
-const SD = [0.0838, 0.0527, 0.0122, 0.0329, 0.0136]
+// shortcut: 한국인 공개 인물 사진 중 웃지 않는 정면 160장(남녀 80장씩)의 평균과 편차, 실제 이용자 측정값이 모이면 다시 맞춘다
+const MEAN = [1.544, 0.698, 0.190, 0.084, 0.2525]
+const SD = [0.0682, 0.0464, 0.0101, 0.0317, 0.0124]
 
 // 각 동물의 특징 방향(FEATURES 순서). +면 평균보다 크다, -면 작다.
 const PROFILE = {
@@ -60,12 +60,12 @@ export function isNeutral(blendshapes) {
     && both('eyeBlink') < 0.5 && both('browDown') < 0.6 && both('browOuterUp') < 0.75 && both('eyeWide') < 0.15
 }
 
-// 눈꺼풀 간격 / 눈 길이. 무표정 사진 35장은 0.25~0.45, 세게 가늘게 뜬 3D 얼굴은 대부분 0.22 아래다.
+// 눈꺼풀 간격 / 눈 길이. 웃지 않는 한국인 사진 188장 중 7장이 0.2 아래고, 세게 가늘게 뜬 3D 얼굴은 0.07~0.22다.
 // shortcut: 살짝 가늘게 뜬 눈은 원래 작은 눈과 값이 겹쳐 막지 못한다, 막으려면 사람마다 평소 눈을 먼저 재야 한다
 export function isSquinting(landmarks, width, height) {
   const p = points(landmarks, width, height)
   const open = (top, bottom, outer, inner) => Math.hypot(...sub(p(top), p(bottom)).slice(0, 2)) / Math.hypot(...sub(p(outer), p(inner)).slice(0, 2))
-  return (open(159, 145, 33, 133) + open(386, 374, 263, 362)) / 2 < 0.22
+  return (open(159, 145, 33, 133) + open(386, 374, 263, 362)) / 2 < 0.2
 }
 
 // 길이와 턱은 얼굴 너비(귀 쪽)로 나누면 거리와 고개 각도에 크게 흔들려서 양쪽 눈꼬리 사이로 나눈다.
