@@ -51,12 +51,13 @@ export function headPitch(landmarks, width, height) {
 
 // 표정 점수(0~1)의 한계값은 공개 인물 사진으로 정했다. 웃음 점수가 낮은 33장 중 26장이 통과한다.
 // 눈썹 올림은 무표정에서도 0.68까지 나오고, 절반만 올려도 0.79를 넘는다(3D 얼굴 1개로 측정).
+// 눈 부릅뜨기는 무표정 사진 35장에서 최대 0.06, 3D 얼굴에서 무표정 최대 0.10, 부릅뜨면 0.17 이상이다.
 // 입술 내밀기(mouthPucker)는 두꺼운 입술에서도 높게 나오고 판정값과 거의 무관해서 보지 않는다.
 export function isNeutral(blendshapes) {
   const score = Object.fromEntries(blendshapes.map((b) => [b.categoryName, b.score]))
   const both = (name) => (score[name + 'Left'] + score[name + 'Right']) / 2
   return both('mouthSmile') < 0.3 && score.jawOpen < 0.2
-    && both('eyeBlink') < 0.5 && both('browDown') < 0.6 && both('browOuterUp') < 0.75
+    && both('eyeBlink') < 0.5 && both('browDown') < 0.6 && both('browOuterUp') < 0.75 && both('eyeWide') < 0.15
 }
 
 // 길이와 턱은 얼굴 너비(귀 쪽)로 나누면 거리와 고개 각도에 크게 흔들려서 양쪽 눈꼬리 사이로 나눈다.
