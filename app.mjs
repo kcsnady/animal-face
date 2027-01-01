@@ -1,10 +1,10 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=10'
-import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=10'
-import { AFTER, PALM, story } from './future.mjs?v=10'
-import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=10'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=10'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=11'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=11'
+import { AFTER, PALM, story } from './future.mjs?v=11'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=11'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=11'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -184,7 +184,7 @@ const scanPalm = () => withCamera({
 })
 
 const scanPet = () => withCamera({
-  pose: '강아지나 고양이를 화면에 담아주세요', back: true, loadModel: loadPet,
+  pose: '강아지나 고양이 한 마리를 화면에 담아주세요', back: true, loadModel: loadPet,
   late: '강아지나 고양이를 찾지 못했어요. 밝은 곳에서 온몸이 보이게 다시 비춰주세요.',
   run: async (model, stay) => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 })
@@ -193,7 +193,9 @@ const scanPet = () => withCamera({
     let before
     let seen = 0
     await hold((now) => {
-      const [pet] = model.detectForVideo(video, now).detections.sort((a, b) => b.categories[0].score - a.categories[0].score)
+      // 몸 일부도 따로 잡힌다. 점수로 고르면 상자가 오가서 움직인 것처럼 재지니 가장 큰 것을 쓴다.
+      const area = ({ boundingBox: b }) => b.width * b.height
+      const [pet] = model.detectForVideo(video, now).detections.sort((a, b) => area(b) - area(a))
       if (!pet) {
         before = null
         const reset = now - seen > 1000 // 잠깐 놓친 게 아니면 다른 동물일 수 있으니 처음부터 다시 잰다
@@ -395,7 +397,7 @@ const OTHER_PAGES = {
     return [{ art: (_, one = a.shape, two = b.shape) => beside(face(one, { wear: left.name }), face(two, { wear: right.name })), title: c.name, points: c.points, text: `${left.name}과 ${right.name}의 만남이에요.`, reason: `${c.parts[0].name}: ${c.parts[0].text}` },
       (s) => hero(s) + c.parts.map((p) => fold(p.name, p.text, `${list([{ fact: `왼쪽 분은 ${p.facts[0]}`, because: '' }, { fact: `오른쪽 분은 ${p.facts[1]}`, because: p.because }])}`, p.points)).join('') + '<p class="soft">많이 닮아도, 많이 달라도 점수가 높아요. 재미로 보는 점수예요.</p>']
   }],
-  pet: ['강아지나 고양이를 밝은 곳에서 3초만 비춰주세요.', scanPet, (p) => [
+  pet: ['강아지나 고양이 한 마리를 밝은 곳에서 3초만 비춰주세요.', scanPet, (p) => [
     { art: () => pet(p), title: p.name, text: p.text, reason: reason(p.reasons[0]) },
     (s) => hero(s) + fold('왜 이런 성격일까?', `${p.reasons[0].fact}.`, list(p.reasons)),
   ]],
