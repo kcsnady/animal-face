@@ -1,11 +1,11 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=12'
-import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=12'
-import { AFTER, PALM, story } from './future.mjs?v=12'
-import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=12'
-import { ANY, SURGERY } from './surgery.mjs?v=12'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=12'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=13'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, SAMPLE, consult, couple, impacts, levels, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=13'
+import { AFTER, PALM, story } from './future.mjs?v=13'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=13'
+import { AD, PAY, SELLER, selling } from './config.mjs?v=13'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=13'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -296,6 +296,7 @@ function finish(page, summary, html, again) {
   done[page] = summary
   render(page, html)
   $('controls').replaceChildren(button('결과 카드 공유', () => share(page)), again, link('', '다른 것도 보기'))
+  showAd()
 }
 
 const FACE_PAGES = {
@@ -356,6 +357,13 @@ function facePage(page) {
   finish(page, summary, html(summary), again)
 }
 
+// 부위가 주는 아쉬운 인상. 사실, 그렇게 보일 수 있는 점, 꾸미는 법만 말한다.
+function impactFold() {
+  const found = impacts(me.z)
+  return fold('아쉬워 보일 수 있는 곳은?', found.length ? `${found[0].fact}.` : '한쪽으로 치우친 곳이 없어요.', found.length
+    ? `${list(found.map((f) => ({ fact: f.fact, because: `${f.looks}<span class="soft">${f.tip}</span>` })))}<p class="soft">보는 사람에 따라 달라요. 고쳐야 할 점이라는 뜻이 아니에요.</p>` : '<p>여섯 부위가 모두 평균과 비슷해요.</p>')
+}
+
 function stylePage(again) {
   render('style', '<p>어떤 인상으로 보이고 싶어요?</p><ul class="menu" id="wants"></ul>')
   $('controls').replaceChildren(link('', '다른 것도 보기'))
@@ -368,8 +376,9 @@ function stylePage(again) {
         + `<div class="brief"><dl class="plan">${[['눈썹', c.want.brow], ['머리', c.want.hair], ['안경', c.want.glasses], ['옷 색', c.want.color]].map(([k, v]) => `<dt>${k}</dt><dd><strong>${v}</strong></dd>`).join('')}</dl></div>`
         + fold('왜 이 스타일일까?', firstLine(c.want.how), `${c.fits.length ? `<h4>${c.want.name}과 잘 맞는 점</h4>${chips(c.fits)}` : ''}${c.gaps.length ? `<h4>분위기가 다른 점</h4>${chips(c.gaps)}<p>얼굴은 그대로 두고 스타일로 분위기를 더해보세요.</p>` : ''}<p class="soft">지금은 ${c.now.name}에 가장 가까워요.</p>`)
         + fold(`${c.shape.name} 얼굴에는?`, c.shape.hair, `<p>${c.shape.glasses}</p>`)
-        + '<p class="soft">스타일 제안일 뿐이고 의료나 시술 조언이 아니에요.</p>', button('다른 인상 고르기', show, true))
-      $('controls').append(button('성형을 고민하고 있다면', surgeryPage, true))
+        + impactFold()
+        + '<p class="soft">스타일 제안일 뿐이고 의료나 시술 조언이 아니에요. 이 결과로는 수술이 필요한지 알 수 없어요. 수술을 고민한다면 병원에 가기 전에 <a href="https://www.nhs.uk/tests-and-treatments/cosmetic-procedures/" target="_blank" rel="noopener">영국 국민보건서비스(NHS)의 위험 안내</a>를 읽고 의사와 상담하세요.</p>', button('다른 인상 고르기', show, true))
+      if (selling() || note.paymentKey) $('controls').append(link('note', note.paymentKey ? `${PAY.name} 다시 보기` : `${PAY.name} ${won}`))
     })
     pick.innerHTML = `${picture(face(me.shape, { look: i.id }))}<strong>${i.name}</strong>`
     li.append(pick)
@@ -378,41 +387,95 @@ function stylePage(again) {
   $('controls').append(again)
 }
 
-// 성형 정보. 얼굴 측정값과 잇지 않고, 그림도 본보기 얼굴을 쓴다.
+// ───────── 유료 노트 ─────────
+// 브라우저에 남기는 것: 주문번호, 결제 번호, 부위별 단계(작음, 보통, 큼). 얼굴 점과 측정값은 남기지 않는다.
+let note = {}, canKeep = true
+try { note = JSON.parse(localStorage.getItem('note')) ?? {} } catch { canKeep = false }
+const keep = (value) => { note = value; try { localStorage.setItem('note', JSON.stringify(note)); canKeep = true } catch { canKeep = false } }
+const won = `${PAY.price.toLocaleString('ko-KR')}원`
 const bullets = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
-const DOCTOR = '<p class="soft">의사의 진료를 대신하지 않아요. 이 사이트는 병원을 소개하거나 병원에서 돈을 받지 않아요.</p>'
-const surgeryButtons = (...first) => $('controls').replaceChildren(...first, button('이미지 컨설팅으로', show, true), link('', '처음으로'))
-function surgeryPage() {
-  render('style', `<p>재미로 보는 결과와 달리, 여기는 공식 기관과 논문의 내용을 옮긴 정보예요. 내 얼굴 결과는 쓰지 않아요. 얼굴 분석으로는 수술이 필요한지 알 수 없어요.</p>
-    <h2>어느 부위가 궁금해요?</h2><ul class="menu" id="wants"></ul>
-    <p class="soft">만 19세가 안 됐다면 보호자와 함께 봐주세요. 외모 걱정이 떠나지 않아 생활이 힘들다면 마음의 병일 수 있으니 의사와 상담해보세요. <a href="https://www.nhs.uk/mental-health/conditions/body-dysmorphia/" target="_blank" rel="noopener">NHS 안내</a></p>${DOCTOR}`, '성형 상담 전에 알아둘 것')
-  $('wants').append(...Object.entries(SURGERY).map(([key, s]) => {
-    const li = document.createElement('li')
-    const pick = button('', () => surgeryPart(key), true)
-    pick.innerHTML = `${picture(face(MODEL, { key }))}<strong>${s.name}</strong><small>${s.hint}</small>`
-    li.append(pick)
-    return li
-  }))
-  surgeryButtons()
+const scene = ({ name, items }) => card(name, bullets(items))
+
+// 결제창에서 돌아왔을 때. 남이 보낸 주소가 내 구매 기록을 덮어쓰지 못하게 내 주문번호일 때만 받는다.
+const back = new URLSearchParams(location.search)
+let notice = ''
+if (back.has('orderId') || back.has('code')) {
+  if (back.has('paymentKey') && (!note.orderId || note.orderId === back.get('orderId'))) keep({ ...note, orderId: back.get('orderId'), paymentKey: back.get('paymentKey') })
+  else if (back.has('code')) notice = '결제를 마치지 않았어요. 돈은 나가지 않았어요.'
+  history.replaceState(null, '', `${location.pathname}#note`)
 }
-function surgeryPart(key) {
-  const s = SURGERY[key]
-  render('style', `<div class="hero">${picture(face(MODEL, { key }))}<div class="headline"><h2>${s.name} 수술</h2></div><p>${s.is}</p></div>
-    <section class="card"><h3>어떻게 하나요?</h3>${bullets(s.how)}<p class="soft">${s.limit}</p></section>
-    <section class="card"><h3>수술 뒤 흔히 겪는 일</h3>${bullets(s.common)}</section>
-    <section class="card"><h3>생길 수 있는 문제</h3>${bullets(s.serious)}<p>${ANY}</p></section>
-    <section class="card"><h3>출처</h3>${bullets(s.sources.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`))}<p class="soft">2027년 1월 1일에 확인했어요. 외국 자료라 한국 병원의 방법과 다를 수 있어요.</p></section>
-    <div class="brief" id="note"><h3>상담 준비 노트</h3><p>회복 일정, 의사에게 물어볼 질문, 계약금 환급 기준, 법으로 보장된 권리, 피해야 할 병원 신호를 한 번에 정리했어요.</p><p>유료로 준비하고 있어요.</p></div>${DOCTOR}`, '성형 상담 전에 알아둘 것')
-  // shortcut: 결제가 없어서 노트 파일은 로컬에만 있다, 결제를 붙일 때 결제를 확인한 서버가 내용을 주도록 바꾼다
-  surgeryButtons(button('상담 준비 노트 열기', async () => {
-    const note = await import('./surgery-note.mjs?v=12').catch(() => null)
-    if (!note) return say('아직 준비하고 있어요. 지금은 결제를 받지 않아요.')
-    surgeryNote(key, note)
-  }), button('다른 부위 보기', surgeryPage, true))
+
+function addScript(src) {
+  return new Promise((resolve, reject) => document.head.append(Object.assign(document.createElement('script'), { src, onload: resolve, onerror: reject })))
 }
-function surgeryNote(key, note) {
-  render('style', note.html(key, SURGERY[key].name, bullets) + DOCTOR, '상담 준비 노트')
-  surgeryButtons(button('수술 정보로 돌아가기', () => surgeryPart(key)))
+async function pay() {
+  keep({ orderId: `note-${crypto.randomUUID()}`, levels: me ? levels(me.z) : note.levels })
+  if (!canKeep) throw Error('storage') // 구매 기록을 남길 수 없으면 돈을 받지 않는다
+  if (!window.TossPayments) await addScript('https://js.tosspayments.com/v2/standard')
+  const here = location.origin + location.pathname
+  await TossPayments(PAY.clientKey).payment({ customerKey: TossPayments.ANONYMOUS }).requestPayment({
+    method: 'CARD', amount: { currency: 'KRW', value: PAY.price }, orderId: note.orderId, orderName: PAY.name, successUrl: here, failUrl: here,
+  })
+}
+
+function offerPage() {
+  render('note', `<p>얼굴의 여섯 부위를 꾸미기와 사진 중심으로 하나씩 풀어주는 글이에요. 재미와 스타일 참고용이고, 의료 조언이 아니에요.</p>
+    ${card('들어 있는 것', bullets(['눈꼬리, 눈, 눈썹 사이, 코, 입술, 턱선: 부위마다 좋은 점, 꾸미는 법, 사진 찍는 법, 피할 것', '처음 만나는 날, 프로필 사진, 한 달에 한 번 할 일']))}
+    <h2>맛보기</h2>${scene(SAMPLE)}
+    <form class="card" id="buy"><h3>${won}, 한 번만 결제</h3>
+      <p>결제하면 바로 열리고, 이 브라우저에서 다시 볼 수 있어요. 브라우저 기록을 지웠다면 아래 판매자에게 주문번호를 알려주세요. 다시 열어드려요.</p>
+      <p>내용이 안내와 다르거나 열리지 않으면 환불해드려요. 미성년자가 보호자 동의 없이 결제했다면 취소할 수 있어요.</p>
+      <label><input type="checkbox" required> 바로 열리는 디지털 글이라, 열린 뒤에는 마음이 바뀌어도 환불할 수 없다는 걸 확인했어요.</label>
+      <button>${won} 결제하기</button></form>`, PAY.name)
+  $('buy').onsubmit = async (event) => {
+    event.preventDefault()
+    const pressed = event.submitter
+    pressed.disabled = true
+    say('결제창을 여는 중이에요.')
+    await pay().then(() => say(''), () => say(canKeep ? '결제를 마치지 않았어요. 다시 시도해주세요.' : '이 브라우저는 저장이 막혀 있어 결제하지 않았어요. 시크릿 창이라면 일반 창에서 열어주세요.'))
+    pressed.disabled = false
+  }
+  $('controls').replaceChildren(link('style', '이미지 컨설팅으로'), link('', '처음으로'))
+  say(notice)
+  notice = ''
+}
+
+async function notePage() {
+  const picked = me ? levels(me.z) : note.levels
+  if (!note.paymentKey) {
+    if (selling() && picked) return offerPage()
+    render('note', `<p>${selling() ? '얼굴을 먼저 재면 볼 수 있어요.' : '아직 준비하고 있어요. 지금은 결제를 받지 않아요.'}</p>`, PAY.name)
+    return $('controls').replaceChildren(link('style', '이미지 컨설팅으로'), link('', '처음으로'))
+  }
+  render('note', '<p>결제를 확인하고 있어요.</p>', PAY.name)
+  const now = visit
+  const res = await fetch('./api/note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paymentKey: note.paymentKey, orderId: note.orderId }) }).catch(() => null)
+  const body = res?.ok ? await res.json().catch(() => null) : null
+  if (now !== visit) return
+  if (!body) {
+    if (res?.status === 402) { keep({ levels: note.levels }); notice = '결제가 확인되지 않았거나 환불된 주문이에요.'; return show() }
+    render('note', `<p>지금은 결제를 확인하지 못했어요. 이미 결제했다면 다시 결제하지 말고 잠시 뒤에 다시 열어주세요.</p><p class="soft">주문번호 ${note.orderId}</p>`, PAY.name)
+    return $('controls').replaceChildren(button('다시 확인하기', show), link('', '처음으로'))
+  }
+  if (!picked) {
+    render('note', '<p>결제는 확인됐어요. 얼굴을 한 번 재면 내 노트가 열려요.</p>', PAY.name)
+    return $('controls').replaceChildren(link('style', '얼굴 재러 가기'))
+  }
+  if (!note.levels) keep({ ...note, levels: picked })
+  render('note', Object.entries(body.PARTS).map(([key, p], i) => {
+    const l = p.levels[picked[key]]
+    return fold(p.name, l.good, `<dl class="plan">${[['꾸미기', l.style], ['사진', l.photo], ['피하기', l.avoid]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`, 0, face(me?.shape ?? MODEL, { key }))
+  }).join('') + `<h2>이런 날에는</h2>${[SAMPLE, ...body.SCENES].map(scene).join('')}<p class="soft">주문번호 ${note.orderId}. 스타일 제안일 뿐이고 의료 조언이 아니에요.</p>`, PAY.name)
+  $('controls').replaceChildren(link('', '처음으로'))
+}
+
+// ───────── 광고 ─────────
+// 결과 화면 맨 아래에 하나만. 촬영 화면, 첫 화면, 산 노트에는 넣지 않는다.
+window.noAd = () => $('ad').replaceChildren()
+function showAd() {
+  if (!AD.unit) return
+  $('ad').innerHTML = `<small>광고</small><ins class="kakao_ad_area" style="display:none" data-ad-unit="${AD.unit}" data-ad-width="${AD.width}" data-ad-height="${AD.height}" data-ad-onfail="noAd"></ins>`
+  $('ad').append(Object.assign(document.createElement('script'), { src: 'https://t1.kakaocdn.net/kas/static/ba.min.js', async: true, onerror: window.noAd }))
 }
 
 const OTHER_PAGES = {
@@ -476,7 +539,7 @@ function home() {
   $('view').dataset.page = ''
   const keys = Object.keys(PAGES)
   $('view').innerHTML = `<div class="cover">${guide()}<h1 tabindex="-1">낯낱이</h1><p>어디가 어떻게 생겨서 그런 운인지, 내 얼굴에서 짚어줘요. 사진은 올리지 않아요.</p></div>
-    <a class="go" href="#reading">내 얼굴 낱낱이 보기<span aria-hidden="true">→</span></a>
+    <a class="go" href="#reading">내 얼굴 낱낱이 보기<span aria-hidden="true">→</span></a>${note.paymentKey ? `<a class="go bought" href="#note">내가 산 ${PAY.name}<span aria-hidden="true">→</span></a>` : ''}
     <h2>얼굴 한 번 재고 모두 보기</h2>${menu(keys.filter((k) => PAGES[k].face))}<h2>다른 것도 해보기</h2>${menu(keys.filter((k) => !PAGES[k].face))}`
 }
 
@@ -485,14 +548,25 @@ function show() {
   leave()
   stopCamera()
   $('controls').replaceChildren()
+  $('ad').replaceChildren()
   say('')
   const page = location.hash.slice(1)
-  if (!Object.hasOwn(PAGES, page)) home()
+  if (page === 'note') notePage()
+  else if (!Object.hasOwn(PAGES, page)) home()
   else if (page === 'report') reportPage()
   else if (PAGES[page].face) facePage(page)
   else otherPage(page)
 }
 addEventListener('hashchange', show)
+// 광고나 결제를 켰을 때만 그에 맞는 안내를 더한다
+if (AD.unit) {
+  $('cookie').textContent = '회원가입은 없어요.'
+  $('policy').insertAdjacentHTML('beforeend', '<p>결과 화면 아래에 카카오 애드핏 광고가 나와요. 카카오와 광고 회사가 쿠키와 접속 정보(IP 주소, 브라우저와 기기 종류, 본 화면 주소 등)를 받아 맞춤 광고에 쓸 수 있어요. 카메라 영상과 얼굴, 손 측정값은 광고에 넘기지 않아요. 맞춤 광고는 브라우저 설정에서 쿠키를 막아 줄일 수 있어요.</p>')
+}
+if (selling()) {
+  $('policy').insertAdjacentHTML('beforeend', '<p>노트를 살 때만 위 내용과 다른 점이 있어요. 결제는 토스페이먼츠가 처리해요. 카드 정보는 이 사이트에 오지 않아요. 결제를 확인하려고 주문번호와 결제 번호를 이 사이트의 서버와 토스페이먼츠에 보내요. 다시 볼 수 있게 주문번호, 결제 번호, 여섯 부위의 단계(작음, 보통, 큼)를 이 브라우저에 저장하고, 브라우저 기록을 지우면 사라져요.</p>')
+  $('seller').textContent = Object.entries(SELLER).map(([k, v]) => `${k} ${v}`).join(' · ')
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden && live) show() }) // 다른 앱으로 가면 카메라를 끈다
 show()
 

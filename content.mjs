@@ -1,5 +1,5 @@
 // 얼굴 값(face.mjs의 deviation 결과) → 오락용 결과 문구. 과학적 근거는 없다.
-import { CORRELATION, KEYS } from './face.mjs?v=12'
+import { CORRELATION, KEYS } from './face.mjs?v=13'
 
 const at = (z, key) => z[KEYS.indexOf(key)]
 export const level = (value) => (value < -0.6 ? 0 : value > 0.6 ? 2 : 1)
@@ -198,6 +198,22 @@ export function consult(z, id) {
   const gaps = keys.filter((key) => at(z, key) * want.profile[key] <= -ALIKE * Math.abs(want.profile[key])).map((key) => fact(z, key))
   return { want, now, shape, fits, gaps, percent: Math.round(70 + 13 * Math.max(-2, Math.min(2, score(z, want.profile)))) }
 }
+
+// 부위가 주는 아쉬운 인상과 꾸며서 보완하는 법 [작을 때, 클 때]
+// 수술이나 시술은 말하지 않는다. 의사가 아닌 곳에서 개인에게 권하면 의료법 위반이 될 수 있다(복지부 비의료 건강관리서비스 가이드라인).
+export const IMPACT = {
+  tilt: [['피곤하거나 자신 없어 보일 수 있어요.', '눈썹 꼬리를 조금 올려 그려보세요.'], ['날카롭거나 차가워 보일 수 있어요.', '눈썹 산을 낮추고 둥근 테 안경을 써보세요.']],
+  eye: [['표정이 잘 안 읽혀 무심해 보일 수 있어요.', '앞머리가 눈을 가리지 않게 해보세요.'], ['놀라거나 들뜬 것처럼 보일 수 있어요.', '머리와 옷을 단순하게 해보세요.']],
+  browGap: [['예민하거나 화나 보일 수 있어요.', '눈썹 사이 잔털을 정리해보세요.'], ['느슨하거나 멍해 보일 수 있어요.', '눈썹 앞머리를 안쪽으로 조금 채워보세요.']],
+  nose: [['얼굴 가운데가 약하거나 길어 보일 수 있어요.', '옆머리에 부피를 조금 줘보세요.'], ['시선이 얼굴 가운데로 몰려 둔해 보일 수 있어요.', '눈썹을 또렷하게 정리해보세요.']],
+  lip: [['차갑거나 말을 걸기 어려워 보일 수 있어요.', '입술에 윤기와 색을 살짝 더해보세요.'], ['뾰로통해 보일 수 있어요.', '윤기가 적은 제품을 써보세요.']],
+  jaw: [['예민하거나 약해 보일 수 있어요.', '귀 아래 머리에 부피를 줘보세요.'], ['고집 있거나 무거워 보일 수 있어요.', '정수리에 부피를 주고 목이 파인 옷을 입어보세요.']],
+}
+export const impacts = (z) => Object.keys(IMPACT).filter((key) => Math.abs(at(z, key)) >= ALIKE)
+  .sort((a, b) => Math.abs(at(z, b)) - Math.abs(at(z, a))).slice(0, 2)
+  .map((key) => { const [looks, tip] = IMPACT[key][at(z, key) < 0 ? 0 : 1]; return { key, fact: fact(z, key), looks, tip } })
+export const levels = (z) => Object.fromEntries(Object.keys(IMPACT).map((key) => [key, level(at(z, key))]))
+export const SAMPLE = { name: '면접이나 발표', items: ['눈썹과 입 주위만 깔끔하게 정리하세요. 말할 때 가장 많이 보는 곳이에요.', '안경은 눈썹을 가리지 않는 테를 고르고 렌즈를 닦으세요.', '첫마디 전에 입을 한 번 다물었다가 시작하세요.'] } // 노트의 맛보기
 
 // a는 화면 왼쪽, b는 오른쪽 사람이다. 두 사람의 차이가 작으면 닮은 쌍, 크면 서로 채워주는 쌍으로 본다. 어느 쪽이든 좋은 말만 한다.
 export function couple(a, b) {

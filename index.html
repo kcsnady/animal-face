@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="카메라로 보는 관상, 동물상, 손금, 궁합. 사진은 저장하거나 전송하지 않아요.">
 <!-- 얼굴 분석 도구(MediaPipe)가 구글로 보내는 사용 통계를 막는다. 새 외부 서버를 쓰게 되면 여기에 더한다 -->
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://*.kakaocdn.net https://*.kakao.com https://*.daum.net https://*.tosspayments.com">
 <title>낯낱이</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="낯낱이">
 <meta property="og:description" content="카메라로 보는 관상, 동물상, 손금, 궁합. 사진은 저장하거나 전송하지 않아요.">
 <meta property="og:url" content="https://kcsnady.github.io/animal-face/">
-<meta property="og:image" content="https://kcsnady.github.io/animal-face/og.png">
+<meta property="og:image" content="https://kcsnady.github.io/animal-face/og.png?v=13">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <!-- 글꼴: Pretendard, 검은고딕. 둘 다 무료(SIL OFL)이고 분석 도구와 같은 서버에서 받는다 -->
@@ -52,7 +52,6 @@
   .menu small { display: block; font-size: .875rem; line-height: 1.4; }
   #wants button { width: 100%; height: 100%; padding: 1.25rem 1rem 1rem; border: 0; text-align: left; color: inherit; background: var(--tint); }
   #wants svg { height: 9rem; }
-  #wants small { font-weight: 500; }
   .card ul:not([class]), .card ol { margin: .5rem 0; padding-left: 1.25rem; }
   .card ul:not([class]) li, .card ol li { margin: .375rem 0; }
   .card a { color: inherit; }
@@ -115,6 +114,14 @@
   video.mirror { transform: scaleX(-1); }
   progress { width: 100%; height: .75rem; accent-color: var(--main); }
   #status { min-height: 1.6em; padding: 0 var(--side); font-weight: 600; }
+  #ad { text-align: center; overflow: hidden; }
+  /* 실수로 누르지 않게 버튼에서 떼고, 늦게 떠도 화면이 밀리지 않게 자리를 잡아둔다(애드핏 운영정책 5.3.1) */
+  #ad:not(:empty) { min-height: 10rem; margin: 5rem 0 4rem; padding: 1rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #ad small { display: block; color: var(--soft); }
+  #buy label { display: block; margin: 1rem 0; }
+  #buy button { width: 100%; }
+  button:disabled { opacity: .5; }
+  .go.bought { color: var(--ink); background: #fff; border-bottom: 1px solid var(--line); }
   .palm { width: 14rem; margin: .5rem auto; }
   footer { margin-top: 2rem; padding: 1.25rem var(--side) 2rem; border-top: 1px solid var(--line); }
 </style>
@@ -129,16 +136,20 @@
   </div>
   <p id="status" role="status"></p>
   <div id="controls" class="actions"></div>
+  <aside id="ad" aria-label="광고"></aside>
 </main>
 <footer>카메라 영상은 이 기기 안에서만 분석하고, 저장하거나 전송하지 않아요. 관상, 손금, 궁합은 재미로 보는 콘텐츠예요.
   <details>
     <summary>개인정보 안내</summary>
-    <p>카메라 영상과 얼굴, 손 측정값, 그 값으로 그린 얼굴 그림은 이 기기 안에서만 계산에 쓰고, 화면을 닫거나 새로고침하면 사라져요. 누구인지 알아보는 데 쓰지 않아요. 회원가입과 쿠키도 없어요.</p>
+    <div id="policy">
+    <p>카메라 영상과 얼굴, 손 측정값, 그 값으로 그린 얼굴 그림은 이 기기 안에서만 계산에 쓰고, 화면을 닫거나 새로고침하면 사라져요. 누구인지 알아보는 데 쓰지 않아요. <span id="cookie">회원가입과 쿠키도 없어요.</span></p>
     <p>사이트와 분석 도구 파일을 내려받을 때 접속 정보(IP 주소, 브라우저 종류 등)가 미국 회사인 GitHub(사이트)와 Google(분석 모델), 그리고 jsDelivr(분석 도구와 글꼴)의 서버에 전달돼요. 분석 도구가 구글로 보내는 사용 통계는 막아 두었어요.</p>
     <p>다른 사람을 비출 때는 먼저 동의를 받아주세요. 궁금한 점은 <a href="https://github.com/kcsnady/animal-face/issues">문의 게시판</a>에 남겨주세요. 누구나 볼 수 있는 곳이라 개인정보는 적지 마세요.</p>
+    </div>
   </details>
+  <p id="seller"></p>
 </footer>
 <!-- 파일을 고쳐 올릴 때는 여기와 각 모듈의 import에 있는 v 숫자를 함께 올린다(휴대폰에 남은 옛 파일 방지) -->
-<script type="module" src="./app.mjs?v=12"></script>
+<script type="module" src="./app.mjs?v=13"></script>
 </body>
 </html>
