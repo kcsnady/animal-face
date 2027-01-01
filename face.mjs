@@ -112,4 +112,7 @@ export function measure(landmarks, width, height) {
 export const median = (samples) =>
   samples[0].map((_, i) => samples.map((s) => s[i]).sort((a, b) => a - b)[samples.length >> 1])
 
+// 평균 ÷ 내 값. 그림에 평균 크기를 겹칠 때 쓴다.
+export const average = (features, key) => MEAN[KEYS.indexOf(key)] / features[KEYS.indexOf(key)]
+
 export const deviation = (features) => features.map((v, i) => (v - MEAN[i]) / SD[i])

@@ -1,31 +1,31 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=8'
-import { ANIMALS, CHARACTERS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=8'
-import { AFTER, PALM, story } from './future.mjs?v=8'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=8'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=9'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=9'
+import { AFTER, PALM, story } from './future.mjs?v=9'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=9'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=9'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
 const say = (message) => { if ($('status').textContent !== message) $('status').textContent = message }
 
 const PAGES = {
-  reading: { emoji: '🔮', name: '관상', hint: '종합, 재물, 연애, 직업', face: true },
-  animal: { emoji: '🐻', name: '동물 닮은꼴', hint: '나는 무슨 동물상?', face: true },
-  character: { emoji: '🎬', name: '캐릭터 닮은꼴', hint: '이야기 속 어떤 인물?', face: true },
-  joseon: { emoji: '👑', name: '조선시대 신분', hint: '조선에 태어났다면?', face: true },
-  structure: { emoji: '📐', name: '얼굴 구조', hint: '얼굴형, 비율, 대칭', face: true },
-  style: { emoji: '💇', name: '이미지 컨설팅', hint: '원하는 인상 만들기', face: true },
-  palm: { emoji: '✋', name: '손금', hint: '생명선, 두뇌선, 감정선' },
-  color: { emoji: '🎨', name: '퍼스널 컬러', hint: '어울리는 색 찾기' },
-  couple: { emoji: '💞', name: '궁합', hint: '둘이 함께 카메라 앞에' },
-  pet: { emoji: '🐾', name: '반려동물 관상', hint: '강아지와 고양이' },
-  report: { emoji: '📋', name: '종합 리포트', hint: '결과를 한 번에 모아 보기' },
+  reading: { art: face(MODEL, { key: 'nose' }), name: '관상', hint: '종합, 재물, 연애, 직업', face: true },
+  animal: { art: face(MODEL, { wear: '고양이상' }), name: '동물 닮은꼴', hint: '나는 무슨 동물상?', face: true },
+  joseon: { art: face(MODEL, { wear: '암행어사' }), name: '조선시대 신분', hint: '조선에 태어났다면?', face: true },
+  structure: { art: thirds(MODEL), name: '얼굴 구조', hint: '얼굴형, 비율, 대칭', face: true },
+  style: { art: face(MODEL, { look: 'bright' }), name: '이미지 컨설팅', hint: '원하는 인상 만들기', face: true },
+  palm: { art: ICON.hand, name: '손금', hint: '생명선, 두뇌선, 감정선' },
+  color: { art: face(MODEL, { colors: ['#ff7f5c', '#ffd166', '#9ad17b', '#b9c9f0', '#c2185b'] }), name: '퍼스널 컬러', hint: '어울리는 색 찾기' },
+  couple: { art: beside(face(MODEL, { wear: '토끼상' }), face(MODEL, { wear: '곰상' })), name: '궁합', hint: '둘이 함께 카메라 앞에' },
+  pet: { art: pet({ kind: 'dog', lively: false, coat: 'warm' }), name: '반려동물 관상', hint: '강아지와 고양이' },
+  report: { art: ICON.pages, name: '종합 리포트', hint: '결과를 한 번에 모아 보기' },
 }
 
 // 결과는 이 변수에만 있다. 새로고침하거나 창을 닫으면 사라진다.
-let me = null // { z, raw }
-const done = {} // 페이지 이름 → { emoji, title, text, reason }
+let me = null // { z, raw, shape }
+const done = {} // 페이지 이름 → { art, title, text, reason }. art는 얼굴 점을 받아 그림을 준다
 
 // ───────── 모델 ─────────
 const MODELS = 'https://storage.googleapis.com/mediapipe-models'
@@ -129,7 +129,7 @@ function faceProblem(landmarks, blendshapes, smallest) {
 
 // people명의 얼굴을 3초 동안 재고 화면 왼쪽 사람부터 { z, raw }를 돌려준다.
 const scanFaces = (people) => withCamera({
-  pose: people === 1 ? '😐 무표정으로 정면을 봐주세요' : '😐😐 둘이 나란히, 무표정으로 정면을 봐주세요',
+  pose: people === 1 ? '무표정으로 정면을 봐주세요' : '둘이 나란히, 무표정으로 정면을 봐주세요',
   loadModel: loadFace,
   late: '얼굴을 제대로 보지 못해 카메라를 껐어요. 밝은 곳에서 무표정으로 정면을 보고 다시 시도해주세요.',
   run: async (model, stay) => {
@@ -146,15 +146,15 @@ const scanFaces = (people) => withCamera({
         const issue = faceProblem(faces[i], faceBlendshapes[i], people === 1 ? 0.19 : 0.13)
         if (issue) return { issue }
       }
-      samples.push(order.map((i) => measure(faces[i], video.videoWidth, video.videoHeight)))
+      samples.push(order.map((i) => [measure, outline].map((f) => f(faces[i], video.videoWidth, video.videoHeight))))
       return {}
     }, stay, '좋아요! 그대로 무표정으로 있어주세요.')
-    return Array.from({ length: people }, (_, i) => { const raw = median(samples.map((s) => s[i])); return { raw, z: deviation(raw) } })
+    return Array.from({ length: people }, (_, i) => { const [raw, shape] = [0, 1].map((k) => median(samples.map((s) => s[i][k]))); return { raw, shape, z: deviation(raw) } })
   },
 })
 
 const scanPalm = () => withCamera({
-  pose: '✋ 손바닥을 펴서 화면 가득 보여주세요', back: true, loadModel: loadHand,
+  pose: '손바닥을 펴서 화면 가득 보여주세요', back: true, loadModel: loadHand,
   late: '손금을 또렷하게 보지 못했어요. 밝은 곳에서 손바닥을 카메라와 나란히 펴고 다시 시도해주세요.',
   run: async (model, stay) => {
     const canvas = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE })
@@ -184,7 +184,7 @@ const scanPalm = () => withCamera({
 })
 
 const scanPet = () => withCamera({
-  pose: '🐾 강아지나 고양이를 화면에 담아주세요', back: true, loadModel: loadPet,
+  pose: '강아지나 고양이를 화면에 담아주세요', back: true, loadModel: loadPet,
   late: '강아지나 고양이를 찾지 못했어요. 밝은 곳에서 온몸이 보이게 다시 비춰주세요.',
   run: async (model, stay) => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 })
@@ -267,22 +267,23 @@ const link = (page, label) => Object.assign(document.createElement('a'), { href:
 // 카카오톡 안에서는 카메라가 안 켜지는 휴대폰이 있다. shortcut: 카카오 공식 문서에 없는 주소다, 막히면 직접 여는 방법 안내로 바꾼다
 const outside = () => /KAKAOTALK/i.test(navigator.userAgent) ? [Object.assign(link('', '다른 브라우저로 열기'), { href: `kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}` })] : []
 const chips = (words) => `<ul class="chips">${words.map((w) => `<li>${w}</li>`).join('')}</ul>`
-const hero = ({ emoji, title, text }) => `<div class="card hero"><div class="emoji" aria-hidden="true">${emoji}</div><h2>${title}</h2><p>${text}</p></div>`
+const hero = ({ art, title, text, points }) => `<div class="hero">${picture(art(me?.shape))}<div class="headline"><h2>${title}</h2>${points ? `<b class="points">${points}<small>점</small></b>` : ''}</div><p>${text}</p></div>`
 // 이유 목록: 잰 사실은 굵게, 그 뜻은 아래에
 const list = (items) => `<ul class="why">${items.map((r) => `<li><strong>${r.fact}</strong>${r.because ? `<br>${r.because}` : ''}</li>`).join('')}</ul>`
 const reason = ({ fact, because }) => `${fact}. ${because}`
-const card = (title, body, points) => `<section class="card">${points ? `<span class="points">${points}점</span>` : ''}<h3>${title}</h3>${body}</section>`
+const card = (title, body) => `<section class="card"><h3>${title}</h3>${body}</section>`
 
 // 접힌 질문: 한 줄 답은 그냥 보이고, 누르면 자세한 글이 나온다
-const fold = (title, line, body, points) => `<details class="card"><summary><h3>${title}</h3>${points ? `<span class="points">${points}점</span>` : ''}<small>${line}</small></summary>${body}</details>`
+const fold = (title, line, body, points, art) => `<details class="card${art ? ' art' : ''}"><summary>${art ? picture(art) : ''}<h3>${title}</h3>${points ? `<b class="points">${points}<small>점</small></b>` : ''}<small>${line}</small></summary>${body}</details>`
 // 결과 다음에 궁금한 것: 앞으로, 조심할 것, 해볼 것, 인연
-const plan = (a, bond = a.bond) => `<dl class="plan">${[['앞으로', a.next], ['조심', a.care], ['해보기', a.todo], ['인연', bond]].map(([k, v]) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '')).join('')}</dl>`
-const brief = (a, bond) => `<div class="card">${plan(a, bond)}</div>`
+const plan = (a, bond = a.bond) => `<dl class="plan">${[['앞으로', a.next], ['조심', a.care], ['해보기', a.todo], ['인연', bond]].map(([k, v]) => (v ? `<dt>${k}</dt><dd><strong>${firstLine(v)}</strong>${v.slice(firstLine(v).length)}</dd>` : '')).join('')}</dl>`
+const titled = ({ title, points }) => (points ? `${title} ${points}점` : title)
+const brief = (a, bond) => `<div class="brief">${plan(a, bond)}</div>`
 const firstLine = (text) => text.split(/(?<=\.) /)[0]
 
 function render(page, html) {
-  const { emoji, name } = PAGES[page]
-  $('view').innerHTML = `<p><a href="#">← 처음으로</a></p><h1 tabindex="-1">${emoji} ${name}</h1>${html}`
+  $('view').dataset.page = page
+  $('view').innerHTML = `<p class="back"><a href="#">← 처음으로</a></p><h1 tabindex="-1">${PAGES[page].name}</h1>${html}`
   $('view').querySelector('h1').focus({ preventScroll: true })
   scrollTo(0, 0)
 }
@@ -303,41 +304,37 @@ const FACE_PAGES = {
     const plans = Object.fromEntries(fortunes.map((f) => [f.name, f]))
     const ask = { 재물운: '내 돈복은?', 연애운: '내 연애는?', 직업운: '내 일은 잘 풀릴까?' }
     const why = (p) => `<h4>왜 ${p.points}점일까?</h4>${list(p.reasons)}<p class="soft">${p.why}</p>`
-    return [{ emoji: best.emoji, title: `${best.name}이 돋보이는 얼굴`, text: best.text, reason: reason(best.reasons[0]), next: plans[best.name].next },
+    const close = (p) => { const { key } = p.reasons[0]; return part(me.shape, key, average(me.raw, key)) }
+    const dashed = '<p class="soft">붉은 선은 내 얼굴, 점선은 평균이에요.</p>'
+    return [{ art: (shape) => face(shape, { key: best.reasons[0].key }), points: best.points, title: `${best.name}이 돋보이는 얼굴`, text: best.text, reason: reason(best.reasons[0]), next: plans[best.name].next },
       (s) => hero(s) + brief(plans[best.name])
-        + fold('👀 내 얼굴은 어떤 인상일까?', firstLine(looks[0].is), list(looks.map((l) => ({ fact: l.fact, because: l.is }))))
+        + fold('내 얼굴은 어떤 인상일까?', firstLine(looks[0].is), list(looks.map((l) => ({ fact: l.fact, because: l.is }))))
         // 가장 좋은 운의 이야기는 위 요약에 있으니 여기서는 이유만 보여준다
-        + fold(`${best.emoji} 왜 ${best.name}이 돋보일까?`, `${best.reasons[0].fact}.`, why(best), best.points)
-        + parts.slice(1).map((p) => fold(`${p.emoji} ${ask[p.name]}`, firstLine(p.text), `<p>${p.text.slice(firstLine(p.text).length)}</p>${plan(plans[p.name])}${why(p)}`, p.points)).join('')
-        + fold('⏳ 나이에 따라 어떻게 흘러갈까?', `${peaks.map((p) => p.ages).join(', ')}에 힘이 실려요.`, `${list(peaks.map((p) => ({ fact: p.ages, because: `${p.part}에 운이 머문다는 나이예요. ${p.fact}.` })))}${stages.map((t) => `<h4>${t.name} · ${t.ages}</h4><p>${t.text}</p><p class="soft">${t.fact}.</p>`).join('')}<h4>종합운 ${whole.points}점</h4><p>${whole.text}</p><p class="soft">${whole.why}</p><p class="soft">나이는 옛 관상책을 따른 세는나이예요. 이미 지난 때라면 그때 배운 것이 지금의 밑천이에요.</p>`)
-        + fold('🤝 나와 인연이 깊은 건?', `${bond.who}`, `<h4>장소</h4><p>${bond.where}</p><h4>일</h4><p>${bond.what}</p><p class="soft">${bond.fact}. 여기서 떠올린 이야기예요.</p>`)
+        + fold(`왜 ${best.name}이 돋보일까?`, `${best.reasons[0].fact}.`, dashed + why(best), best.points, close(best))
+        + parts.slice(1).map((p) => fold(ask[p.name], firstLine(p.text), `${dashed}<p>${p.text.slice(firstLine(p.text).length)}</p>${plan(plans[p.name])}${why(p)}`, p.points, close(p))).join('')
+        + fold('나이에 따라 어떻게 흘러갈까?', `${peaks.map((p) => p.ages).join(', ')}에 힘이 실려요.`, `${list(peaks.map((p) => ({ fact: p.ages, because: `${p.part}에 운이 머문다는 나이예요. ${p.fact}.` })))}${stages.map((t) => `<h4>${t.name} · ${t.ages}</h4><p>${t.text}</p><p class="soft">${t.fact}.</p>`).join('')}<h4>종합운 ${whole.points}점</h4><p>${whole.text}</p><p class="soft">${whole.why}</p><p class="soft">나이는 옛 관상책을 따른 세는나이예요. 이미 지난 때라면 그때 배운 것이 지금의 밑천이에요.</p>`)
+        + fold('나와 인연이 깊은 건?', `${bond.who}`, `<h4>장소</h4><p>${bond.where}</p><h4>일</h4><p>${bond.what}</p><p class="soft">${bond.fact}. 여기서 떠올린 이야기예요.</p>`)
         + '<p class="soft">얼굴은 마음을 따라 바뀐다는 옛말이 있어요. 재미로 보는 이야기이니, 중요한 일은 직접 따져보고 정하세요.</p>']
   },
   animal: () => {
     const [first, second] = match(me.z, ANIMALS)
     const why = reasons(me.z, first)
-    return [{ emoji: first.emoji, title: first.name, text: first.text, reason: reason(why[0]), next: AFTER[first.name].next },
-      (s) => hero(s) + brief(AFTER[first.name]) + fold(`왜 ${first.name}일까?`, `${why[0].fact}.`, list(why)) + fold('두 번째로 닮은 동물은?', `${second.emoji} ${second.name}`, list(reasons(me.z, second).slice(0, 2)))]
-  },
-  character: () => {
-    const [first, second] = match(me.z, CHARACTERS)
-    const why = reasons(me.z, first)
-    return [{ emoji: first.emoji, title: first.name, text: first.text, reason: reason(why[0]), next: AFTER[first.name].next },
-      (s) => hero(s) + brief(AFTER[first.name]) + fold('왜 이 인물일까?', `${why[0].fact}.`, `${list(why)}<h4>어울리는 장면</h4><p>${first.scene}</p>`) + fold('내 숨은 모습은?', `${second.emoji} ${second.name}`, list(reasons(me.z, second).slice(0, 2)))]
+    return [{ art: (shape) => face(shape, { wear: first.name }), title: first.name, text: first.text, reason: reason(why[0]), next: AFTER[first.name].next },
+      (s) => hero(s) + brief(AFTER[first.name]) + fold(`왜 ${first.name}일까?`, `${why[0].fact}.`, list(why)) + fold('두 번째로 닮은 동물은?', second.name, list(reasons(me.z, second).slice(0, 2)))]
   },
   joseon: () => {
     const [first, second] = match(me.z, JOSEON)
     const why = reasons(me.z, first)
-    return [{ emoji: first.emoji, title: `${first.rank} · ${first.name}`, text: first.text, reason: reason(why[0]), next: AFTER[first.name].next },
+    return [{ art: (shape) => face(shape, { wear: first.name }), title: `${first.rank} · ${first.name}`, text: first.text, reason: reason(why[0]), next: AFTER[first.name].next },
       (s) => hero(s) + brief(AFTER[first.name], first.mate) + fold(`왜 ${first.name}일까?`, `${why[0].fact}.`, list(why))
         + fold('조선에서 나는 어떻게 살았을까?', `잘하는 일은 ${first.strong}`, `<h4>하루</h4><p>${first.day}</p><h4>알고 보면</h4><p>${first.fact}</p>`)
-        + fold('다른 신분이었다면?', `${second.emoji} ${second.rank} · ${second.name}`, list(reasons(me.z, second).slice(0, 2)))
+        + fold('다른 신분이었다면?', `${second.rank} · ${second.name}`, list(reasons(me.z, second).slice(0, 2)))
         + '<p class="soft">실제 조선의 신분은 대부분 태어날 때 정해졌고 얼굴과는 관계가 없어요.</p>']
   },
   structure: () => {
     const s = structure(me.z, me.raw)
     const why = reasons(me.z, s.shape)
-    return [{ emoji: s.shape.emoji, title: s.shape.name, text: s.shape.text, reason: reason(why[0]) },
+    return [{ art: thirds, title: s.shape.name, text: s.shape.text, reason: reason(why[0]) },
       (sum) => hero(sum) + fold(`왜 ${s.shape.name}일까?`, `${why[0].fact}.`, `${list(why)}<p class="soft">두 번째로 가까운 얼굴형은 ${s.second.name}이에요.</p>`)
         + fold('내 얼굴 비율은?', `이마 쪽 ${s.thirds[0]} : 가운데 ${s.thirds[1]} : 입과 턱 쪽 ${s.thirds[2]}`, '<p class="soft">머리카락 경계는 카메라로 알기 어려워서 이마 쪽은 실제보다 짧게 나와요.</p>')
         + fold('얼굴의 좌우는 얼마나 닮았을까?', firstLine(s.symmetry), '<p class="soft">눈, 눈썹, 코, 입, 턱의 좌우 점 7쌍이 얼굴 가운데에서 얼마나 떨어졌는지 비교했어요. 대부분의 얼굴은 좌우가 달라요.</p>') + fold('눈에 띄는 특징은?', `${s.traits[0]}.`, chips(s.traits))]
@@ -361,15 +358,17 @@ function stylePage(again) {
   $('controls').replaceChildren(link('', '다른 것도 보기'))
   $('wants').append(...IMPRESSIONS.map((i) => {
     const li = document.createElement('li')
-    li.append(button(`${i.emoji} ${i.name}`, () => {
+    const pick = button('', () => {
       const c = consult(me.z, i.id)
-      const summary = { emoji: c.want.emoji, title: c.want.name, text: `지금 얼굴과 ${c.percent}% 어울려요. 추천 스타일: ${c.want.brow}, ${c.want.hair}`, reason: c.want.how }
+      const summary = { art: (shape) => face(shape, { look: i.id }), title: c.want.name, text: `지금 얼굴과 ${c.percent}% 어울려요. 추천 스타일: ${c.want.brow}, ${c.want.hair}`, reason: c.want.how }
       finish('style', summary, hero({ ...summary, text: `지금 얼굴과 ${c.percent}% 어울려요.`, reason: '' })
-        + `<div class="card"><dl class="plan">${[['눈썹', c.want.brow], ['머리', c.want.hair], ['안경', c.want.glasses], ['옷 색', c.want.color]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`
-        + fold('왜 이 스타일일까?', firstLine(c.want.how), `${c.fits.length ? `<h4>${c.want.name}과 잘 맞는 점</h4>${chips(c.fits)}` : ''}${c.gaps.length ? `<h4>분위기가 다른 점</h4>${chips(c.gaps)}<p>얼굴은 그대로 두고 스타일로 분위기를 더해보세요.</p>` : ''}<p class="soft">지금은 ${c.now.emoji} ${c.now.name}에 가장 가까워요.</p>`)
+        + `<div class="brief"><dl class="plan">${[['눈썹', c.want.brow], ['머리', c.want.hair], ['안경', c.want.glasses], ['옷 색', c.want.color]].map(([k, v]) => `<dt>${k}</dt><dd><strong>${v}</strong></dd>`).join('')}</dl></div>`
+        + fold('왜 이 스타일일까?', firstLine(c.want.how), `${c.fits.length ? `<h4>${c.want.name}과 잘 맞는 점</h4>${chips(c.fits)}` : ''}${c.gaps.length ? `<h4>분위기가 다른 점</h4>${chips(c.gaps)}<p>얼굴은 그대로 두고 스타일로 분위기를 더해보세요.</p>` : ''}<p class="soft">지금은 ${c.now.name}에 가장 가까워요.</p>`)
         + fold(`${c.shape.name} 얼굴에는?`, c.shape.hair, `<p>${c.shape.glasses}</p>`)
         + '<p class="soft">스타일 제안일 뿐이고 의료나 시술 조언이 아니에요.</p>', button('다른 인상 고르기', show, true))
-    }, true))
+    })
+    pick.innerHTML = `${picture(face(me.shape, { look: i.id }))}<strong>${i.name}</strong>`
+    li.append(pick)
     return li
   }))
   $('controls').append(again)
@@ -380,24 +379,24 @@ const OTHER_PAGES = {
     const parts = palmReading(lines)
     const best = parts.reduce((a, b) => (b.clear > a.clear ? b : a))
     const path = (key) => lines[key].path.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
-    const drawing = `<svg class="palm" viewBox="10 20 140 140" role="img" aria-label="찾은 손금 세 줄"><path d="M36 40Q38 28 50 30L120 38Q136 42 138 60L128 140Q124 156 100 157H72Q56 156 50 138L30 92Q24 72 36 40Z" fill="#f9d9bd"/>${[['life', '#2e7d32'], ['head', '#1f4fa3'], ['heart', '#c2185b']].map(([k, c]) => `<polyline points="${path(k)}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`
-    return [{ emoji: '✋', title: best.text, text: `보통 손과 비교해 ${best.name}이 가장 눈에 띄는 손이에요.`, reason: reason(best.reasons[0]), next: PALM[best.key][best.side].next },
+    const drawing = `<svg class="palm" viewBox="10 20 140 140" role="img" aria-label="찾은 손금 세 줄"><path d="M36 40Q38 28 50 30L120 38Q136 42 138 60L128 140Q124 156 100 157H72Q56 156 50 138L30 92Q24 72 36 40Z" fill="#fff" stroke="${INK}" stroke-width="2.5"/>${[['life', '#2e7d32'], ['head', '#1f4fa3'], ['heart', '#c2185b']].map(([k, c]) => `<polyline points="${path(k)}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`
+    return [{ art: () => ICON.hand, title: best.text, text: `보통 손과 비교해 ${best.name}이 가장 눈에 띄는 손이에요.`, reason: reason(best.reasons[0]), next: PALM[best.key][best.side].next },
       (s) => hero(s) + brief(PALM[best.key][best.side]) + card('찾은 손금', `${drawing}<p class="soft">초록 생명선, 파랑 두뇌선, 분홍 감정선이에요. 조명에 따라 조금 다르게 보일 수 있어요.</p>`)
         // 가장 눈에 띄는 선의 이야기는 위 요약에 있으니 여기서는 이유만 보여준다
         + parts.map((p) => fold(`내 ${p.name}은?`, p.text, `${p === best ? '' : plan(PALM[p.key][p.side])}<h4>왜냐하면</h4>${list(p.reasons)}<p class="soft">${p.why}</p>`)).join('')]
   }],
   color: ['화면 둘레의 색을 번갈아 보면서 얼굴이 더 환해 보이는 쪽을 고르세요. 화장기 없이 밝은 창가에서 하면 좋아요.', scanColor, (c) => [
-    { emoji: c.emoji, title: c.name, text: c.text, reason: reason(c.reasons[0]) },
-    (s) => hero(s) + card('어울리는 색', `<div class="colors">${c.colors.map((x) => `<i style="background:${x}"></i>`).join('')}</div>`) + fold(`왜 ${c.name}일까?`, `${c.reasons[0].fact}.`, list(c.reasons)) + '<p class="soft">직접 고른 색으로 정한 결과예요. 화면과 조명에 따라 달라질 수 있어요.</p>',
+    { art: (shape = MODEL) => face(shape, { colors: c.colors }), title: c.name, text: c.text, reason: reason(c.reasons[0]) },
+    (s) => hero(s) + fold(`왜 ${c.name}일까?`, `${c.reasons[0].fact}.`, list(c.reasons)) + '<p class="soft">직접 고른 색으로 정한 결과예요. 화면과 조명에 따라 달라질 수 있어요.</p>',
   ]],
   couple: ['두 사람이 나란히 앉아 무표정으로 3초만 정면을 보세요. 연인, 친구, 가족 누구나 좋아요. 함께하는 분의 동의를 받고 비춰주세요.', () => scanFaces(2), ([a, b]) => {
     const c = couple(a.z, b.z)
     const [left, right] = [a, b].map((p) => match(p.z, ANIMALS)[0])
-    return [{ emoji: '💞', title: `${c.points}점 · ${c.name}`, text: `${left.emoji} ${left.name}과 ${right.emoji} ${right.name}의 만남이에요.`, reason: `${c.parts[0].name}: ${c.parts[0].text}` },
-      (s) => hero(s) + c.parts.map((p) => fold(`${p.emoji} ${p.name}`, p.text, `${list([{ fact: `왼쪽 분은 ${p.facts[0]}`, because: '' }, { fact: `오른쪽 분은 ${p.facts[1]}`, because: p.because }])}`, p.points)).join('') + '<p class="soft">많이 닮아도, 많이 달라도 점수가 높아요. 재미로 보는 점수예요.</p>']
+    return [{ art: (_, one = a.shape, two = b.shape) => beside(face(one, { wear: left.name }), face(two, { wear: right.name })), title: c.name, points: c.points, text: `${left.name}과 ${right.name}의 만남이에요.`, reason: `${c.parts[0].name}: ${c.parts[0].text}` },
+      (s) => hero(s) + c.parts.map((p) => fold(p.name, p.text, `${list([{ fact: `왼쪽 분은 ${p.facts[0]}`, because: '' }, { fact: `오른쪽 분은 ${p.facts[1]}`, because: p.because }])}`, p.points)).join('') + '<p class="soft">많이 닮아도, 많이 달라도 점수가 높아요. 재미로 보는 점수예요.</p>']
   }],
   pet: ['강아지나 고양이를 밝은 곳에서 3초만 비춰주세요.', scanPet, (p) => [
-    { emoji: p.emoji, title: p.name, text: p.text, reason: reason(p.reasons[0]) },
+    { art: () => pet(p), title: p.name, text: p.text, reason: reason(p.reasons[0]) },
     (s) => hero(s) + fold('왜 이런 성격일까?', `${p.reasons[0].fact}.`, list(p.reasons)),
   ]],
 }
@@ -425,16 +424,18 @@ function reportPage() {
   const keys = Object.keys(PAGES).filter((key) => key !== 'report')
   const seen = keys.filter((key) => done[key])
   const rest = keys.filter((key) => !done[key])
-  render('report', (seen.length ? seen.map((key) => fold(`${done[key].emoji} ${done[key].title}`, PAGES[key].name, `<p>${done[key].text}</p>${done[key].next ? `<p>앞으로는: ${done[key].next}</p>` : ''}${done[key].reason ? `<p class="soft">왜냐하면: ${done[key].reason}</p>` : ''}`)).join('') : '<p>아직 본 결과가 없어요. 아래에서 하나 골라보세요.</p>')
+  render('report', (seen.length ? seen.map((key) => fold(titled(done[key]), PAGES[key].name, `<p>${done[key].text}</p>${done[key].next ? `<p>앞으로는: ${done[key].next}</p>` : ''}${done[key].reason ? `<p class="soft">왜냐하면: ${done[key].reason}</p>` : ''}`)).join('') : '<p>아직 본 결과가 없어요. 아래에서 하나 골라보세요.</p>')
     + (rest.length ? `<h2>아직 안 해본 것</h2>${menu(rest)}` : ''))
   $('controls').replaceChildren(...(seen.length ? [button('리포트 카드 공유', () => share('report'))] : []))
 }
 
-const menu = (keys) => `<ul class="menu">${keys.map((key) => `<li><a href="#${key}"><span aria-hidden="true">${PAGES[key].emoji}</span><strong>${PAGES[key].name}</strong><small>${PAGES[key].hint}</small></a></li>`).join('')}</ul>`
+const menu = (keys) => `<ul class="menu">${keys.map((key) => `<li><a href="#${key}">${picture(PAGES[key].art)}<strong>${PAGES[key].name}</strong><small>${PAGES[key].hint}</small></a></li>`).join('')}</ul>`
 
 function home() {
+  $('view').dataset.page = ''
   const keys = Object.keys(PAGES)
-  $('view').innerHTML = `<h1 tabindex="-1">낯낱이</h1><p>카메라로 보는 관상, 손금, 궁합. 사진을 올리지 않아도 바로 볼 수 있어요.</p>
+  $('view').innerHTML = `<div class="cover">${guide()}<h1 tabindex="-1">낯낱이</h1><p>어디가 어떻게 생겨서 그런 운인지, 내 얼굴에서 짚어줘요. 사진은 올리지 않아요.</p></div>
+    <a class="go" href="#reading">내 얼굴 낱낱이 보기<span aria-hidden="true">→</span></a>
     <h2>얼굴 한 번 재고 모두 보기</h2>${menu(keys.filter((k) => PAGES[k].face))}<h2>다른 것도 해보기</h2>${menu(keys.filter((k) => !PAGES[k].face))}`
 }
 
@@ -455,46 +456,47 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && liv
 show()
 
 // ───────── 공유 카드 ─────────
-// 얼굴 사진 없이 이모지와 글만 그린다.
-function drawCard(page) {
+// 내 얼굴 그림은 넣지 않고, 본보기 얼굴 그림과 글만 그린다.
+async function drawCard(page) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 1350 })
   const c = canvas.getContext('2d')
-  const write = (text, y, size, color = '#2b2622', weight = 700) => {
-    c.font = `${weight} ${size}px system-ui, sans-serif`
+  const write = (text, y, size, weight = 900, color = '#101a3a') => {
+    c.font = `${weight} ${size}px 'Pretendard Variable', system-ui, sans-serif`
     c.fillStyle = color
     let line = ''
     for (const word of text.split(' ')) {
-      if (line && c.measureText(`${line} ${word}`).width > 860) { c.fillText(line, 540, y); y += size * 1.45; line = word } else line = line ? `${line} ${word}` : word
+      if (line && c.measureText(`${line} ${word}`).width > 920) { c.fillText(line, 80, y); y += size * 1.35; line = word } else line = line ? `${line} ${word}` : word
     }
-    c.fillText(line, 540, y)
-    return y + size * 1.45
+    c.fillText(line, 80, y)
+    return y + size * 1.35
   }
-  c.fillStyle = '#fff8ec'
-  c.fillRect(0, 0, 1080, 1350)
   c.fillStyle = '#fff'
-  c.beginPath()
-  if (c.roundRect) c.roundRect(60, 60, 960, 1230, 60)
-  else c.rect(60, 60, 960, 1230)
-  c.fill()
-  c.textAlign = 'center'
-  write(PAGES[page].name, 170, 44, '#b4470f')
+  c.fillRect(0, 0, 1080, 1350)
+  c.fillStyle = getComputedStyle($('view')).getPropertyValue('--tint')
+  c.fillRect(0, 0, 1080, page === 'report' ? 190 : 700)
+  write(PAGES[page].name, 120, 52)
   if (page === 'report') {
-    let y = 270
-    for (const key of Object.keys(PAGES).filter((k) => done[k])) y = write(`${done[key].emoji} ${done[key].title}`, y, 40) + 22
+    let y = 290
+    for (const key of Object.keys(PAGES).filter((k) => done[k])) y = write(titled(done[key]), y, 42) + 26
   } else {
-    c.font = '300px system-ui, sans-serif'
-    c.fillStyle = '#2b2622'
-    c.fillText(done[page].emoji, 540, 500)
-    const y = write(done[page].text, write(done[page].title, 640, 64) + 16, 40, '#4a423b', 400)
-    if (done[page].reason) write(done[page].reason, y + 24, 36, '#b4470f', 400)
+    const image = new Image()
+    image.src = `data:image/svg+xml,${encodeURIComponent(picture(done[page].art(MODEL, MODEL, MODEL)))}`
+    await image.decode()
+    const scale = Math.min(920 / image.width, 510 / image.height)
+    c.drawImage(image, 540 - image.width * scale / 2, 415 - image.height * scale / 2, image.width * scale, image.height * scale)
+    const { text, reason: why } = done[page]
+    const y = write(text, write(titled(done[page]), 800, 70) + 4, 38, 500)
+    if (why) write(why, y + 14, 34, 500, '#b82614')
   }
-  write('낯낱이 · 재미로 보는 테스트예요', 1190, 32, '#6b6058', 400)
-  write(location.host + location.pathname, 1240, 32, '#6b6058', 400)
+  c.fillStyle = '#101a3a'
+  c.fillRect(0, 1240, 1080, 110)
+  write(`낯낱이 · 재미로 보는 테스트 · ${location.host}${location.pathname}`, 1306, 30, 600, '#fff')
   return canvas
 }
 
 async function share(page) {
-  const blob = await new Promise((resolve) => drawCard(page).toBlob(resolve, 'image/png'))
+  const card = await drawCard(page)
+  const blob = await new Promise((resolve) => card.toBlob(resolve, 'image/png'))
   const file = new File([blob], 'result.png', { type: 'image/png' })
   const url = location.origin + location.pathname
   try {
