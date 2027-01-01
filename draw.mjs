@@ -68,7 +68,15 @@ export function picture(shapes, label = '', text = '') {
 // ───────── 얼굴 ─────────
 const eye = (p, i, color) => { const q = at(p, EYES[i]), [x, y] = p[i ? 473 : 468], [top, low] = [q[4], q[12]]; return [draw(closed(q), color, color === HOT ? 3 : 2.4, '', WHITE), fill(ring(x, (top[1] + low[1]) / 2, Math.min(4.6, (low[1] - top[1]) / 2)))] }
 const brow = (p, i, color) => [draw(closed(at(p, BROWS[i])), color, 1.4, '', color)]
-const nose = (p, color, width = 2.6) => [draw(open(at(p, SIDE)), color, width), draw(open(at(p, NOSE)), color, width * 1.3)]
+// 콧대에서 콧방울, 코끝, 반대쪽 콧방울까지. 밑은 점을 다 잇지 않고 둥근 곡선으로 그려야 각지지 않는다.
+const nosePaths = (p) => {
+  const [a, b, base, tip] = [p[198], p[209], p[2][1], p[2][0]]
+  const [left, right] = [p[64][0] - 2, p[294][0] + 2]
+  const round = (right - left) / 4 // 콧방울 아래 둥근 모서리의 크기
+  return [open(at(p, SIDE)), cubic(b, [b[0] + (b[0] - a[0]) * 0.35, b[1] + (b[1] - a[1]) * 0.35], [left, base - 14], [left, base - 8], [left, base - 2], [left + round * 0.45, base], [left + round, base - 0.5],
+    [left + round * 1.5, base - 0.8], [tip - round * 0.6, base + 1.5], [tip, base + 1.5], [tip + round * 0.6, base + 1.5], [right - round * 1.5, base - 0.8], [right - round, base - 0.5], [right - round * 0.45, base], [right, base - 2], [right, base - 8], [right, base - 12], [(right + p[429][0]) / 2 + 1, p[429][1] + 4], p[429])]
+}
+const nose = (p, color, width = 2.6) => nosePaths(p).map((d) => draw(d, color, width * 1.15))
 const mouth = (p, color) => [draw(closed(at(p, LIPS)), color, 2.2, '', WHITE), draw(open(at(p, MOUTH)), color, 2)]
 const hair = (p) => { const [[lx, ly], [rx, ry], [cx, t]] = [p[127], p[356], p[10]]; return [draw(`M${r(lx)},${r(ly)}C${r(lx - 11)},${r(t - 50)} ${r(rx + 11)},${r(t - 50)} ${r(rx)},${r(ry)}C${r(rx - 5)},${r(t + 21)} ${r(cx + 27)},${r(t + 10)} ${r(cx)},${r(t + 3)}C${r(cx - 27)},${r(t + 10)} ${r(lx + 5)},${r(t + 21)} ${r(lx)},${r(ly)}Z`, INK, 2.4, '', INK)] }
 // 잰 특징 이름 → 붉게 칠할 부위
@@ -104,8 +112,8 @@ export function part(flat, key, average) {
     if (key === 'upper') { const by = (p[9][1] - p[10][1]) * (1 - average); for (const i of OVAL) view[i] = [p[i][0], p[i][1] + by] }
   }
   const TOP = [...OVAL.slice(30), ...OVAL.slice(0, 7)]
-  const lines = { nose: [SIDE, NOSE], chin: [LOW], eye: EYES, lip: [LIPS], browGap: BROWS, upper: [TOP] }[key]
-  const ghost = average ? lines.map((ids) => draw(key === 'eye' || key === 'lip' || key === 'browGap' ? closed(at(view, ids)) : open(at(view, ids)), INK, 1.5, '4 4')) : []
+  const lines = { chin: [LOW], eye: EYES, lip: [LIPS], browGap: BROWS, upper: [TOP] }[key]
+  const ghost = average ? key === 'nose' ? nosePaths(view).map((d) => draw(d, INK, 1.5, '4 4')) : lines.map((ids) => draw(key === 'eye' || key === 'lip' || key === 'browGap' ? closed(at(view, ids)) : open(at(view, ids)), INK, 1.5, '4 4')) : []
   const shapes = {
     nose: () => nose(p, HOT, 2),
     chin: () => [draw(open(at(p, LOW)), HOT, 3.6), ...mouth(p, INK)],

@@ -1,10 +1,11 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=11'
-import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=11'
-import { AFTER, PALM, story } from './future.mjs?v=11'
-import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=11'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=11'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=12'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=12'
+import { AFTER, PALM, story } from './future.mjs?v=12'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=12'
+import { ANY, SURGERY } from './surgery.mjs?v=12'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=12'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -283,9 +284,9 @@ const titled = ({ title, points }) => (points ? `${title} ${points}점` : title)
 const brief = (a, bond) => `<div class="brief">${plan(a, bond)}</div>`
 const firstLine = (text) => text.split(/(?<=\.) /)[0]
 
-function render(page, html) {
+function render(page, html, title = PAGES[page].name) {
   $('view').dataset.page = page
-  $('view').innerHTML = `<p class="back"><a href="#">← 처음으로</a></p><h1 tabindex="-1">${PAGES[page].name}</h1>${html}`
+  $('view').innerHTML = `<p class="back"><a href="#">← 처음으로</a></p><h1 tabindex="-1">${title}</h1>${html}`
   $('view').querySelector('h1').focus({ preventScroll: true })
   scrollTo(0, 0)
 }
@@ -368,12 +369,50 @@ function stylePage(again) {
         + fold('왜 이 스타일일까?', firstLine(c.want.how), `${c.fits.length ? `<h4>${c.want.name}과 잘 맞는 점</h4>${chips(c.fits)}` : ''}${c.gaps.length ? `<h4>분위기가 다른 점</h4>${chips(c.gaps)}<p>얼굴은 그대로 두고 스타일로 분위기를 더해보세요.</p>` : ''}<p class="soft">지금은 ${c.now.name}에 가장 가까워요.</p>`)
         + fold(`${c.shape.name} 얼굴에는?`, c.shape.hair, `<p>${c.shape.glasses}</p>`)
         + '<p class="soft">스타일 제안일 뿐이고 의료나 시술 조언이 아니에요.</p>', button('다른 인상 고르기', show, true))
+      $('controls').append(button('성형을 고민하고 있다면', surgeryPage, true))
     })
     pick.innerHTML = `${picture(face(me.shape, { look: i.id }))}<strong>${i.name}</strong>`
     li.append(pick)
     return li
   }))
   $('controls').append(again)
+}
+
+// 성형 정보. 얼굴 측정값과 잇지 않고, 그림도 본보기 얼굴을 쓴다.
+const bullets = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
+const DOCTOR = '<p class="soft">의사의 진료를 대신하지 않아요. 이 사이트는 병원을 소개하거나 병원에서 돈을 받지 않아요.</p>'
+const surgeryButtons = (...first) => $('controls').replaceChildren(...first, button('이미지 컨설팅으로', show, true), link('', '처음으로'))
+function surgeryPage() {
+  render('style', `<p>재미로 보는 결과와 달리, 여기는 공식 기관과 논문의 내용을 옮긴 정보예요. 내 얼굴 결과는 쓰지 않아요. 얼굴 분석으로는 수술이 필요한지 알 수 없어요.</p>
+    <h2>어느 부위가 궁금해요?</h2><ul class="menu" id="wants"></ul>
+    <p class="soft">만 19세가 안 됐다면 보호자와 함께 봐주세요. 외모 걱정이 떠나지 않아 생활이 힘들다면 마음의 병일 수 있으니 의사와 상담해보세요. <a href="https://www.nhs.uk/mental-health/conditions/body-dysmorphia/" target="_blank" rel="noopener">NHS 안내</a></p>${DOCTOR}`, '성형 상담 전에 알아둘 것')
+  $('wants').append(...Object.entries(SURGERY).map(([key, s]) => {
+    const li = document.createElement('li')
+    const pick = button('', () => surgeryPart(key), true)
+    pick.innerHTML = `${picture(face(MODEL, { key }))}<strong>${s.name}</strong><small>${s.hint}</small>`
+    li.append(pick)
+    return li
+  }))
+  surgeryButtons()
+}
+function surgeryPart(key) {
+  const s = SURGERY[key]
+  render('style', `<div class="hero">${picture(face(MODEL, { key }))}<div class="headline"><h2>${s.name} 수술</h2></div><p>${s.is}</p></div>
+    <section class="card"><h3>어떻게 하나요?</h3>${bullets(s.how)}<p class="soft">${s.limit}</p></section>
+    <section class="card"><h3>수술 뒤 흔히 겪는 일</h3>${bullets(s.common)}</section>
+    <section class="card"><h3>생길 수 있는 문제</h3>${bullets(s.serious)}<p>${ANY}</p></section>
+    <section class="card"><h3>출처</h3>${bullets(s.sources.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`))}<p class="soft">2027년 1월 1일에 확인했어요. 외국 자료라 한국 병원의 방법과 다를 수 있어요.</p></section>
+    <div class="brief" id="note"><h3>상담 준비 노트</h3><p>회복 일정, 의사에게 물어볼 질문, 계약금 환급 기준, 법으로 보장된 권리, 피해야 할 병원 신호를 한 번에 정리했어요.</p><p>유료로 준비하고 있어요.</p></div>${DOCTOR}`, '성형 상담 전에 알아둘 것')
+  // shortcut: 결제가 없어서 노트 파일은 로컬에만 있다, 결제를 붙일 때 결제를 확인한 서버가 내용을 주도록 바꾼다
+  surgeryButtons(button('상담 준비 노트 열기', async () => {
+    const note = await import('./surgery-note.mjs?v=12').catch(() => null)
+    if (!note) return say('아직 준비하고 있어요. 지금은 결제를 받지 않아요.')
+    surgeryNote(key, note)
+  }), button('다른 부위 보기', surgeryPage, true))
+}
+function surgeryNote(key, note) {
+  render('style', note.html(key, SURGERY[key].name, bullets) + DOCTOR, '상담 준비 노트')
+  surgeryButtons(button('수술 정보로 돌아가기', () => surgeryPart(key)))
 }
 
 const OTHER_PAGES = {

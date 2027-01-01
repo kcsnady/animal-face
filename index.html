@@ -52,6 +52,10 @@
   .menu small { display: block; font-size: .875rem; line-height: 1.4; }
   #wants button { width: 100%; height: 100%; padding: 1.25rem 1rem 1rem; border: 0; text-align: left; color: inherit; background: var(--tint); }
   #wants svg { height: 9rem; }
+  #wants small { font-weight: 500; }
+  .card ul:not([class]), .card ol { margin: .5rem 0; padding-left: 1.25rem; }
+  .card ul:not([class]) li, .card ol li { margin: .375rem 0; }
+  .card a { color: inherit; }
   #wants li:nth-child(4n+2) button, #wants li:nth-child(4n+3) button { background: #ffd21f; }
 
   .hero { padding: 1.25rem var(--side); background: var(--tint); }
@@ -135,6 +139,6 @@
   </details>
 </footer>
 <!-- 파일을 고쳐 올릴 때는 여기와 각 모듈의 import에 있는 v 숫자를 함께 올린다(휴대폰에 남은 옛 파일 방지) -->
-<script type="module" src="./app.mjs?v=11"></script>
+<script type="module" src="./app.mjs?v=12"></script>
 </body>
 </html>
