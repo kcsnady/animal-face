@@ -1,11 +1,11 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=13'
-import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, SAMPLE, consult, couple, impacts, levels, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=13'
-import { AFTER, PALM, story } from './future.mjs?v=13'
-import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=13'
-import { AD, PAY, SELLER, selling } from './config.mjs?v=13'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=13'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=14'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, SAMPLE, consult, couple, impacts, levels, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=14'
+import { AFTER, PALM, story } from './future.mjs?v=14'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=14'
+import { AD, PAY, SELLER, selling } from './config.mjs?v=14'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=14'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
