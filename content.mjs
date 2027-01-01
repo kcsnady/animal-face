@@ -1,5 +1,5 @@
 // 얼굴 값(face.mjs의 deviation 결과) → 오락용 결과 문구. 과학적 근거는 없다.
-import { CORRELATION, KEYS } from './face.mjs?v=9'
+import { CORRELATION, KEYS } from './face.mjs?v=10'
 
 const at = (z, key) => z[KEYS.indexOf(key)]
 export const level = (value) => (value < -0.6 ? 0 : value > 0.6 ? 2 : 1)
@@ -259,19 +259,44 @@ const COATS = {
   dark: ['짙은 털', '깊고 든든한 기운이 있는 얼굴로 봐요. 집을 지켜주는 복이 있어요.', '어두운 색은 무게가 있어 보여서 든든한 기운으로 봤어요.'],
   mixed: ['무늬가 있는 털', '재주가 많은 기운이 있는 얼굴로 봐요. 심심할 틈 없는 복이 있어요.', '밝은 곳과 어두운 곳이 섞여 있어서 여러 재주를 가진 기운으로 봤어요.'],
 }
-// light: 밝기 0~1, contrast: 밝기 표준편차, warmth: (빨강-파랑)/255, motion: 1초에 몸길이의 몇 배를 움직였는지
-export function petReading({ kind, light, contrast, warmth, motion }) {
+// 움직임이나 자세 → [잰 사실, 이유]
+const MANNERS = {
+  run: ['재는 동안 자리를 많이 옮겼어요', '몸이 먼저 나가는 활발한 성격으로 봤어요.'],
+  roam: ['재는 동안 조금씩 움직였어요', '주변을 살피느라 가만있지 못하는 성격으로 봤어요.'],
+  long: ['움직임이 적고, 몸이 옆으로 길게 보였어요', '자리를 넓게 쓰는 당당한 성격으로 봤어요.'],
+  tall: ['움직임이 적고, 몸이 위로 길게 보였어요', '위로 뻗은 모습이 반듯해 보여서 점잖은 성격으로 봤어요.'],
+  round: ['움직임이 적고, 몸의 가로와 세로가 비슷해 보였어요', '동글동글한 모습이라 포근한 성격으로 봤어요.'],
+}
+const PETS = {
+  dog: {
+    run: ['산책 대장', '카메라보다 바깥이 더 궁금해 보여요. 산책 가자는 말을 가장 먼저 알아들을 것 같아요.'],
+    roam: ['동네 탐정', '작은 소리와 냄새도 그냥 넘기지 않을 것 같아요. 간식 봉지 소리는 특히요.'],
+    long: ['늠름한 장군', '우리 집은 내가 지킨다는 자세 같아요. 현관 소리에 가장 먼저 나설 것 같아요.'],
+    tall: ['의젓한 선비', '카메라 앞에서도 점잖은 걸 보니 기다릴 줄 아는 아이로 보여요.'],
+    round: ['잠꾸러기 도련님', '포근한 이불 속이 가장 잘 어울려요. 옆에 꼭 붙어 자는 걸 좋아할 것 같아요.'],
+  },
+  cat: {
+    run: ['날쌘 사냥꾼', '장난감이 보이면 바로 뛰어들 것 같아요. 밤마다 집 안을 달릴지도 몰라요.'],
+    roam: ['호기심 탐험가', '새 상자와 열린 문은 꼭 확인하고 지나갈 것 같아요.'],
+    long: ['여유로운 한량', '바쁜 일은 집사에게 맡기고 햇볕 드는 자리를 찾을 것 같아요.'],
+    tall: ['느긋한 임금님', '집사가 알아서 모시러 올 때까지 기다리는 품위가 있어 보여요.'],
+    round: ['식빵 굽는 제빵사', '따뜻한 자리만 있으면 어디서든 식빵을 구울 것 같아요. 마음이 편안해 보여요.'],
+  },
+}
+// light: 밝기 0~1, contrast: 밝기 표준편차, warmth: (빨강-파랑)/255, motion: 1초에 몸길이의 몇 배를 움직였는지, shape: 몸의 가로 ÷ 세로
+// 손떨림만으로도 motion이 0.33까지 나온다(사진 6장). shape는 공개 사진의 강아지 46마리, 고양이 55마리가 셋으로 고르게 나뉘는 값이다.
+export function petReading({ kind, light, contrast, warmth, motion, shape }) {
   const coat = contrast > 0.23 ? 'mixed' : warmth > 0.14 && light < 0.75 ? 'warm' : light > 0.6 ? 'light' : light < 0.3 ? 'dark' : warmth > 0.07 ? 'warm' : light > 0.45 ? 'light' : 'dark'
-  const lively = motion > 0.25
-  const dog = kind === 'dog'
+  const manner = motion > 0.8 ? 'run' : motion > 0.35 ? 'roam' : shape > 1.2 ? 'long' : shape < 0.8 ? 'tall' : 'round'
+  const [name, text] = PETS[kind][manner]
   return {
-    kind, lively, coat,
-    name: `${lively ? (dog ? '산책 대장' : '사냥꾼') : (dog ? '의젓한 선비' : '느긋한 임금님')} ${dog ? '강아지' : '고양이'}`,
+    kind, manner, coat,
+    name: `${name} ${kind === 'dog' ? '강아지' : '고양이'}`,
     reasons: [
       { fact: `${COATS[coat][0]}로 보여요`, because: COATS[coat][2] },
-      { fact: lively ? '재는 동안 자리를 많이 옮겼어요' : '재는 동안 거의 한자리에 있었어요', because: lively ? '몸이 먼저 나가는 활발한 성격으로 봤어요.' : '낯선 카메라에도 서두르지 않는 느긋한 성격으로 봤어요.' },
+      { fact: MANNERS[manner][0], because: MANNERS[manner][1] },
     ],
-    text: `${COATS[coat][1]} ${lively ? '카메라 앞에서도 가만히 있지 않는 걸 보니 호기심이 많아 보여요.' : '카메라 앞에서도 침착한 걸 보니 속이 깊어 보여요.'}`,
+    text: `${text} ${COATS[coat][1]}`,
   }
 }
 

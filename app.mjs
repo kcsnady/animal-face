@@ -1,10 +1,10 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=9'
-import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=9'
-import { AFTER, PALM, story } from './future.mjs?v=9'
-import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=9'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=9'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=10'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, consult, couple, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=10'
+import { AFTER, PALM, story } from './future.mjs?v=10'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=10'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=10'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -19,7 +19,7 @@ const PAGES = {
   palm: { art: ICON.hand, name: '손금', hint: '생명선, 두뇌선, 감정선' },
   color: { art: face(MODEL, { colors: ['#ff7f5c', '#ffd166', '#9ad17b', '#b9c9f0', '#c2185b'] }), name: '퍼스널 컬러', hint: '어울리는 색 찾기' },
   couple: { art: beside(face(MODEL, { wear: '토끼상' }), face(MODEL, { wear: '곰상' })), name: '궁합', hint: '둘이 함께 카메라 앞에' },
-  pet: { art: pet({ kind: 'dog', lively: false, coat: 'warm' }), name: '반려동물 관상', hint: '강아지와 고양이' },
+  pet: { art: pet({ kind: 'dog', manner: 'tall', coat: 'warm' }), name: '반려동물 관상', hint: '강아지와 고양이' },
   report: { art: ICON.pages, name: '종합 리포트', hint: '결과를 한 번에 모아 보기' },
 }
 
@@ -215,13 +215,13 @@ const scanPet = () => withCamera({
       const center = [x + w / 2, y + h / 2]
       const motion = before ? Math.hypot(center[0] - before.center[0], center[1] - before.center[1]) / Math.max(w, h) / ((now - before.now) / 1000) : 0
       before = { center, now }
-      samples.push({ kind, values: [light, Math.sqrt(Math.max(0, square - light * light)), warmth, motion] })
+      samples.push({ kind, values: [light, Math.sqrt(Math.max(0, square - light * light)), warmth, motion, w / h] })
       return {}
     }, stay, '찾았어요! 조금만 더 비춰주세요.')
     const dogs = samples.filter((s) => s.kind === 'dog').length
     const kind = dogs * 2 >= samples.length ? 'dog' : 'cat'
-    const [light, contrast, warmth, motion] = median(samples.filter((s) => s.kind === kind).map((s) => s.values))
-    return petReading({ kind, light, contrast, warmth, motion })
+    const [light, contrast, warmth, motion, shape] = median(samples.filter((s) => s.kind === kind).map((s) => s.values))
+    return petReading({ kind, light, contrast, warmth, motion, shape })
   },
 })
 
@@ -312,7 +312,7 @@ const FACE_PAGES = {
         // 가장 좋은 운의 이야기는 위 요약에 있으니 여기서는 이유만 보여준다
         + fold(`왜 ${best.name}이 돋보일까?`, `${best.reasons[0].fact}.`, dashed + why(best), best.points, close(best))
         + parts.slice(1).map((p) => fold(ask[p.name], firstLine(p.text), `${dashed}<p>${p.text.slice(firstLine(p.text).length)}</p>${plan(plans[p.name])}${why(p)}`, p.points, close(p))).join('')
-        + fold('나이에 따라 어떻게 흘러갈까?', `${peaks.map((p) => p.ages).join(', ')}에 힘이 실려요.`, `${list(peaks.map((p) => ({ fact: p.ages, because: `${p.part}에 운이 머문다는 나이예요. ${p.fact}.` })))}${stages.map((t) => `<h4>${t.name} · ${t.ages}</h4><p>${t.text}</p><p class="soft">${t.fact}.</p>`).join('')}<h4>종합운 ${whole.points}점</h4><p>${whole.text}</p><p class="soft">${whole.why}</p><p class="soft">나이는 옛 관상책을 따른 세는나이예요. 이미 지난 때라면 그때 배운 것이 지금의 밑천이에요.</p>`)
+        + fold('나이에 따라 어떻게 흘러갈까?', `${peaks.map((p) => p.ages).join(', ')}에 힘이 실려요.`, `${list(peaks.map((p) => ({ fact: p.ages, because: `${p.part}에 운이 머문다는 나이예요.<span class="soft">${p.fact}.</span>` })))}${stages.map((t) => `<h4>${t.name} · ${t.ages}</h4><p>${t.text}</p><p class="soft">${t.fact}.</p>`).join('')}<h4>종합운 ${whole.points}점</h4><p>${whole.text}</p><p class="soft">${whole.why}</p><p class="soft">나이는 옛 관상책을 따른 세는나이예요. 이미 지난 때라면 그때 배운 것이 지금의 밑천이에요.</p>`)
         + fold('나와 인연이 깊은 건?', `${bond.who}`, `<h4>장소</h4><p>${bond.where}</p><h4>일</h4><p>${bond.what}</p><p class="soft">${bond.fact}. 여기서 떠올린 이야기예요.</p>`)
         + '<p class="soft">얼굴은 마음을 따라 바뀐다는 옛말이 있어요. 재미로 보는 이야기이니, 중요한 일은 직접 따져보고 정하세요.</p>']
   },
