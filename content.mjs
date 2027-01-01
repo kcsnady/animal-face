@@ -1,8 +1,8 @@
 // 얼굴 값(face.mjs의 deviation 결과) → 오락용 결과 문구. 과학적 근거는 없다.
-import { CORRELATION, KEYS } from './face.mjs?v=6'
+import { CORRELATION, KEYS } from './face.mjs?v=8'
 
 const at = (z, key) => z[KEYS.indexOf(key)]
-const level = (value) => (value < -0.6 ? 0 : value > 0.6 ? 2 : 1)
+export const level = (value) => (value < -0.6 ? 0 : value > 0.6 ? 2 : 1)
 const vector = (profile) => KEYS.map((key) => profile[key] ?? 0)
 const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0)
 
@@ -30,7 +30,7 @@ const FACTS = {
   jaw: ['턱선이', '갸름해요', '넓어요'],
   aspect: ['얼굴 너비에 비해 세로가', '짧아요', '길어요'],
 }
-const ALIKE = 0.15 // 이보다 차이가 작으면 평균과 비슷하다고 말한다
+export const ALIKE = 0.15 // 이보다 차이가 작으면 평균과 비슷하다고 말한다
 export function fact(z, key) {
   const [subject, small, large] = FACTS[key]
   const value = at(z, key)
@@ -177,7 +177,7 @@ export const reading = (z) => READINGS.map((r) => {
   const side = (key) => (Math.abs(at(z, key)) < ALIKE ? 1 : at(z, key) < 0 ? 0 : 2)
   // 결론에 가장 크게 보탠 특징을 첫 이유로 둔다. 종합운은 평균에 가까울수록, 나머지는 값이 클수록 점수가 높다.
   const pull = (key) => (r.name === '종합운' ? -Math.abs(at(z, key)) : at(z, key)) * (level(value) ? 1 : -1)
-  return { ...r, points: Math.round(80 + 9 * Math.max(-2, Math.min(2, value))), text: r.text[level(value)], reasons: [...r.keys].sort((a, b) => pull(b) - pull(a)).map((key) => ({ fact: fact(z, key), because: r.because[key][side(key)] })) }
+  return { ...r, level: level(value), points: Math.round(80 + 9 * Math.max(-2, Math.min(2, value))), text: r.text[level(value)], reasons: [...r.keys].sort((a, b) => pull(b) - pull(a)).map((key) => ({ fact: fact(z, key), because: r.because[key][side(key)] })) }
 })
 
 const SHAPES = [
@@ -324,7 +324,7 @@ export const palmReading = (lines) => Object.entries(LINES).map(([key, line]) =>
   const clear = (lines[key].length - line.clear[0]) / line.clear[1]
   const side = level((line.shape(lines[key]) - line.usual[0]) / line.usual[1])
   return {
-    key, name: line.name, why: line.why, clear, text: line.text[side],
+    key, side, name: line.name, why: line.why, clear, text: line.text[side],
     reasons: [
       { fact: `${line.name}이 ${line.fact[side]}`, because: line.because[side] },
       { fact: `선이 ${['은은하게 보여요', '알맞게 보여요', '또렷하게 이어져요'][level(clear)]}`, because: ['이 성향이 조용히 나타나는 쪽으로 봐요.', '이 성향이 자연스럽게 나타나는 쪽으로 봐요.', '이 성향이 강하게 나타나는 쪽으로 봐요.'][level(clear)] },
