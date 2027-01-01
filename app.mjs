@@ -1,11 +1,11 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=14'
-import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, SAMPLE, consult, couple, impacts, levels, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=14'
-import { AFTER, PALM, story } from './future.mjs?v=14'
-import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=14'
-import { AD, PAY, SELLER, selling } from './config.mjs?v=14'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=14'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=15'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, SAMPLE, consult, couple, impacts, levels, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=15'
+import { AFTER, PALM, story } from './future.mjs?v=15'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=15'
+import { AD, PAY, SELLER, STATS, selling } from './config.mjs?v=15'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=15'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -469,6 +469,14 @@ async function notePage() {
   $('controls').replaceChildren(link('', '처음으로'))
 }
 
+// ───────── 방문자 수 ─────────
+// 남의 스크립트를 넣지 않고 화면 이름만 보낸다. 주소 뒤의 값(결제 번호가 있을 수 있다), 얼굴과 손 측정값, 결과는 보내지 않는다.
+function count(page, from = '') {
+  if (!STATS || navigator.webdriver || location.hostname === 'localhost') return
+  Object.assign(new Image(), { referrerPolicy: 'origin', src: `https://${STATS}.goatcounter.com/count?${new URLSearchParams({ p: page, r: from, rnd: Math.random() })}` })
+}
+count('visit', document.referrer && new URL(document.referrer).origin)
+
 // ───────── 광고 ─────────
 // 결과 화면 맨 아래에 하나만. 촬영 화면, 첫 화면, 산 노트에는 넣지 않는다.
 window.noAd = () => $('ad').replaceChildren()
@@ -557,8 +565,11 @@ function show() {
   else if (PAGES[page].face) facePage(page)
   else otherPage(page)
 }
-addEventListener('hashchange', show)
-// 광고나 결제를 켰을 때만 그에 맞는 안내를 더한다
+addEventListener('hashchange', () => { show(); viewed() })
+const viewed = () => { const page = location.hash.slice(1); if (page === 'note' || Object.hasOwn(PAGES, page)) count(page) }
+viewed()
+// 통계, 광고, 결제를 켰을 때만 그에 맞는 안내를 더한다
+if (STATS) $('policy').insertAdjacentHTML('beforeend', '<p>방문자 수를 세려고 본 화면의 이름과 들어온 사이트의 주소, 접속 정보(IP 주소, 브라우저 종류 등)를 GoatCounter(운영자는 아일랜드, 서버는 핀란드와 독일)에 보내요. GoatCounter는 같은 사람을 두 번 세지 않으려고 IP 주소와 브라우저 종류를 길게는 8시간 동안 메모리에만 두고, 디스크에는 남기지 않아요. 쿠키는 쓰지 않고, 얼굴과 손 측정값이나 결과는 보내지 않아요.</p>')
 if (AD.unit) {
   $('cookie').textContent = '회원가입은 없어요.'
   $('policy').insertAdjacentHTML('beforeend', '<p>결과 화면 아래에 카카오 애드핏 광고가 나와요. 카카오와 광고 회사가 쿠키와 접속 정보(IP 주소, 브라우저와 기기 종류, 본 화면 주소 등)를 받아 맞춤 광고에 쓸 수 있어요. 카메라 영상과 얼굴, 손 측정값은 광고에 넘기지 않아요. 맞춤 광고는 브라우저 설정에서 쿠키를 막아 줄일 수 있어요.</p>')
