@@ -1,7 +1,7 @@
 // 결과를 본 다음에 궁금한 것(앞으로, 조심할 것, 해볼 것, 인연) → 오락용 문구. 근거와 쓰는 규칙은 관상자료.md 9번.
 // 수명, 병, 사고, 투자 종목처럼 겁을 주거나 큰 결정을 대신하는 말은 쓰지 않는다.
-import { KEYS } from './face.mjs?v=15'
-import { ALIKE, fact, level, reading } from './content.mjs?v=15'
+import { KEYS } from './face.mjs?v=16'
+import { ALIKE, fact, level, reading } from './content.mjs?v=16'
 
 const at = (z, key) => z[KEYS.indexOf(key)]
 const side = (value) => (Math.abs(value) < ALIKE ? 1 : value < 0 ? 0 : 2)

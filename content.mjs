@@ -1,5 +1,5 @@
 // 얼굴 값(face.mjs의 deviation 결과) → 오락용 결과 문구. 과학적 근거는 없다.
-import { CORRELATION, KEYS } from './face.mjs?v=15'
+import { CORRELATION, KEYS } from './face.mjs?v=16'
 
 const at = (z, key) => z[KEYS.indexOf(key)]
 export const level = (value) => (value < -0.6 ? 0 : value > 0.6 ? 2 : 1)

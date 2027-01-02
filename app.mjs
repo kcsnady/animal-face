@@ -1,11 +1,11 @@
 // shortcut: 라이브러리와 모델을 외부 CDN에서 받는다, 정식 공개 전에 같은 사이트에서 제공하도록 바꾼다
 import { FaceLandmarker, FilesetResolver, HandLandmarker, ObjectDetector } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs'
-import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=15'
-import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, SAMPLE, consult, couple, impacts, levels, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=15'
-import { AFTER, PALM, story } from './future.mjs?v=15'
-import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=15'
-import { AD, PAY, SELLER, STATS, selling } from './config.mjs?v=15'
-import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=15'
+import { average, deviation, headPitch, isFrontal, isNeutral, isSquinting, measure, median } from './face.mjs?v=16'
+import { ANIMALS, COLOR_ROUNDS, IMPRESSIONS, JOSEON, SAMPLE, consult, couple, impacts, levels, match, palmReading, petReading, reasons, season, structure } from './content.mjs?v=16'
+import { AFTER, PALM, story } from './future.mjs?v=16'
+import { ICON, INK, MODEL, beside, face, guide, outline, part, pet, picture, thirds } from './draw.mjs?v=16'
+import { AD, PAY, SELLER, STATS, selling } from './config.mjs?v=16'
+import { SIZE, findLines, flatten, isOpen, isPalm } from './palm.mjs?v=16'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -546,8 +546,8 @@ const menu = (keys) => `<ul class="menu">${keys.map((key) => `<li><a href="#${ke
 function home() {
   $('view').dataset.page = ''
   const keys = Object.keys(PAGES)
-  $('view').innerHTML = `<div class="cover">${guide()}<h1 tabindex="-1">낯낱이</h1><p>어디가 어떻게 생겨서 그런 운인지, 내 얼굴에서 짚어줘요. 사진은 올리지 않아요.</p></div>
-    <a class="go" href="#reading">내 얼굴 낱낱이 보기<span aria-hidden="true">→</span></a>${note.paymentKey ? `<a class="go bought" href="#note">내가 산 ${PAY.name}<span aria-hidden="true">→</span></a>` : ''}
+  $('view').innerHTML = `<div class="cover">${guide()}<h1 tabindex="-1">낯 <small>얼굴에 담긴 이야기</small></h1><p>어디가 어떻게 생겨서 그런 운인지, 내 얼굴에서 짚어줘요. 사진은 올리지 않아요.</p></div>
+    <a class="go" href="#reading">내 얼굴 이야기 보기<span aria-hidden="true">→</span></a>${note.paymentKey ? `<a class="go bought" href="#note">내가 산 ${PAY.name}<span aria-hidden="true">→</span></a>` : ''}
     <h2>얼굴 한 번 재고 모두 보기</h2>${menu(keys.filter((k) => PAGES[k].face))}<h2>다른 것도 해보기</h2>${menu(keys.filter((k) => !PAGES[k].face))}`
 }
 
@@ -616,7 +616,7 @@ async function drawCard(page) {
   }
   c.fillStyle = '#101a3a'
   c.fillRect(0, 1240, 1080, 110)
-  write(`낯낱이 · 재미로 보는 테스트 · ${location.host}${location.pathname}`, 1306, 30, 600, '#fff')
+  write(`낯: 얼굴에 담긴 이야기 · 재미로 보는 테스트 · ${location.host}${location.pathname}`, 1306, 28, 600, '#fff')
   return canvas
 }
 
@@ -626,7 +626,7 @@ async function share(page) {
   const file = new File([blob], 'result.png', { type: 'image/png' })
   const url = location.origin + location.pathname
   try {
-    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `낯낱이 ${PAGES[page].name} 결과를 확인해보세요 ${url}` })
+    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `낯: 얼굴에 담긴 이야기\n${PAGES[page].name} 결과를 확인해 보세요 ${url}` })
   } catch (error) {
     if (error.name === 'AbortError') return
   }
